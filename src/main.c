@@ -1,17 +1,22 @@
 #include "app-context.h"
-#include <GLES3/gl3.h>
 #include <stdbool.h>
+
+#if defined(USE_GLAD)
+#include <glad/gles2.h>
+#else
+#include <GLES3/gl3.h>
+#endif
 
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 
 static void main_loop(AppContext *ctx);
 
-static int createWindow(AppContext *ctx);
-static int initGL(AppContext *ctx);
+static SDL_AppResult createWindow(AppContext *ctx);
+static SDL_AppResult initGL(AppContext *ctx);
 static void freeResources(AppContext *ctx);
 
-SDL_AppResult SDL_Fail()
+static SDL_AppResult SDL_Fail()
 {
     SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Error %s", SDL_GetError());
     return SDL_APP_FAILURE;
@@ -23,13 +28,13 @@ int main()
         .isRunning = true,
     };
 
-    int result = createWindow(&ctx);
-    if (result) {
-        return result;
+    SDL_AppResult result = createWindow(&ctx);
+    if (result != SDL_APP_CONTINUE) {
+        return 1;
     }
     result = initGL(&ctx);
-    if (result) {
-        return result;
+    if (result != SDL_APP_CONTINUE) {
+        return 1;
     }
 
 #if __EMSCRIPTEN__
@@ -72,19 +77,38 @@ static void main_loop(AppContext *ctx)
     SDL_GL_SwapWindow(ctx->window);
 }
 
+enum {
 #ifndef __EMSCRIPTEN__
-constexpr int WindowInitialWidth = 1280;
-constexpr int WindowInitialHeight = 720;
+    WindowInitialWidth = 1280,
+    WindowInitialHeight = 720,
 #endif
-constexpr int WindowMinimumWidth = 640;
-constexpr int WindowMinimumHeight = 360;
-static int createWindow(AppContext *ctx)
+    WindowMinimumWidth = 640,
+    WindowMinimumHeight = 360
+};
+static SDL_AppResult createWindow(AppContext *ctx)
 {
+#ifdef _WIN32
+    SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
+#endif
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_VIDEO, SDL_LOG_PRIORITY_VERBOSE);
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_RENDER, SDL_LOG_PRIORITY_VERBOSE);
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         return SDL_Fail();
     }
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 8);
+    SDL_SetLogPriority(SDL_LOG_CATEGORY_VIDEO, SDL_LOG_PRIORITY_VERBOSE);
+    if (!SDL_GL_LoadLibrary(NULL)) {
+        SDL_Log("GL load failed: %s", SDL_GetError());
+    }
 #ifdef __EMSCRIPTEN__
     int WindowInitialWidth = 1280;
     int WindowInitialHeight = 720;
@@ -96,18 +120,22 @@ static int createWindow(AppContext *ctx)
     }
     SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth, WindowMinimumHeight);
     SDL_SetWindowRelativeMouseMode(ctx->window, true);
-    return 0;
+    return SDL_APP_CONTINUE;
 }
-static int initGL(AppContext *ctx)
+static SDL_AppResult initGL(AppContext *ctx)
 {
-    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
     SDL_GLContext glContext = SDL_GL_CreateContext(ctx->window);
     if (!glContext) {
         return SDL_Fail();
     }
+
+#if defined(USE_GLAD)
+    if (!gladLoadGLES2((GLADloadfunc)SDL_GL_GetProcAddress)) {
+        SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Failed to load GLES functions");
+        return SDL_APP_FAILURE;
+    }
+#endif
+
     SDL_ShowWindow(ctx->window);
 
     glEnable(GL_DEPTH_TEST);
@@ -120,7 +148,7 @@ static int initGL(AppContext *ctx)
     SDL_GetWindowSize(ctx->window, &ctx->windowWidth, &ctx->windowHeight);
     glViewport(0, 0, ctx->windowWidth, ctx->windowHeight);
 
-    return 0;
+    return SDL_APP_CONTINUE;
 }
 static void freeResources(AppContext *ctx)
 {

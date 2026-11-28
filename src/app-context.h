@@ -1,9 +1,14 @@
 #ifndef APP_CONTEXT_H
 #define APP_CONTEXT_H
 
-#include <GLES3/gl3.h>
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
+
+#if defined(USE_GLAD)
+#include <glad/gles2.h>
+#else
+#include <GLES3/gl3.h>
+#endif
 
 typedef struct AppContext {
     SDL_Window *window;
