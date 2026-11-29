@@ -124,7 +124,7 @@ static SDL_AppResult createWindow(AppContext *ctx)
         return SDL_Fail();
     }
     SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth, WindowMinimumHeight);
-    SDL_SetWindowRelativeMouseMode(ctx->window, true);
+    // SDL_SetWindowRelativeMouseMode(ctx->window, true);
     return SDL_APP_CONTINUE;
 }
 static SDL_AppResult initGL(AppContext *ctx)

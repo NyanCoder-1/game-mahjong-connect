@@ -1,6 +1,7 @@
 #include "app-context.h"
 #include "game.h"
 #include "level.h"
+#include <stdlib.h>
 
 struct GameData {
 	Level lvl;
