@@ -1,4 +1,5 @@
 #include "app-context.h"
+#include "game.h"
 #include <stdbool.h>
 
 #if defined(USE_GLAD)
@@ -34,6 +35,10 @@ int main()
     }
     result = initGL(&ctx);
     if (result != SDL_APP_CONTINUE) {
+        return 1;
+    }
+
+    if (gameCreate(&ctx) != 0) {
         return 1;
     }
 
@@ -152,6 +157,7 @@ static SDL_AppResult initGL(AppContext *ctx)
 }
 static void freeResources(AppContext *ctx)
 {
+    gameDestroy(ctx->gamedata);
 #if !__EMSCRIPTEN__
     SDL_DestroyWindow(ctx->window);
     SDL_Quit();

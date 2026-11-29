@@ -52,7 +52,7 @@ set(INCLUDE_DIR
 )
 
 add_executable(game-pokemon-mahjong src/main.c
-    src/app-context.h)
+    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h")
 
 add_library(gles3 INTERFACE)
 

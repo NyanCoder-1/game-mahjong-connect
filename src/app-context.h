@@ -11,6 +11,7 @@
 #endif
 
 typedef struct AppContext {
+    void* gamedata;
     SDL_Window *window;
     int windowWidth;
     int windowHeight;
