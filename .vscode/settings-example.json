@@ -1,0 +1,7 @@
+{
+    "build_jobs": "6",
+    "cmake_build_type": "Release",
+    // "cmake_build_type": "Release"
+	// Put here your `emsdk_env.sh` path
+	"emsdk_env": "emsdk_env.sh"
+}
