@@ -13,6 +13,10 @@ cmake_path(NORMAL_PATH PROJECT_DIR)
 set(SOURCE_DIR "${PROJECT_DIR}/src")
 
 include(FetchContent)
+
+#===============================================================================
+# SDL
+#===============================================================================
 FetchContent_Declare(
     sdl
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
@@ -46,13 +50,37 @@ set(SDL_TRAY OFF CACHE BOOL "" FORCE)
 set(SDL_VULKAN OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(sdl)
 
+#===============================================================================
+# cglm
+#===============================================================================
+FetchContent_Declare(
+  cglm
+  GIT_REPOSITORY https://github.com/recp/cglm.git
+  GIT_TAG        144d1e7c29b3b0c6dede7917a0476cc95248559c
+  GIT_SUBMODULES ""
+)
+FetchContent_MakeAvailable(cglm)
+
+#===============================================================================
+# stb
+#===============================================================================
+FetchContent_Declare(
+  stb
+  GIT_REPOSITORY https://github.com/nothings/stb.git
+  GIT_TAG        21866938dc8288aec83f31bb02e655a0d3847cd7
+  GIT_SUBMODULES ""
+)
+FetchContent_MakeAvailable(stb)
+
 set(INCLUDE_DIR
     ${SOURCE_DIR}
     ${sdl_SOURCE_DIR}/include
+    ${cglm_SOURCE_DIR}/include
+    ${stb_SOURCE_DIR}/
 )
 
 add_executable(game-pokemon-mahjong src/main.c
-    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h")
+    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h" "src/mesh.c" "src/shader.c" "src/texture.c")
 
 add_library(gles3 INTERFACE)
 
@@ -79,7 +107,50 @@ else() # Linux
     target_link_libraries(gles3 INTERFACE OpenGL::GLES3)
 endif()
 
-target_link_libraries(game-pokemon-mahjong PRIVATE gles3 SDL3::SDL3)
+target_link_libraries(game-pokemon-mahjong PRIVATE gles3 SDL3::SDL3 cglm)
+
+#===============================================================================
+# embed assets
+#===============================================================================
+find_program(XXD_EXECUTABLE xxd REQUIRED)
+
+set(EMBEDDED_ASSETS
+    "assets/tiles.png:texture_tiles_data"
+    "assets/icons.png:texture_icons_data"
+)
+
+set(EMBED_OUT_DIR "${PROJECT_DIR}/generated")
+file(MAKE_DIRECTORY "${EMBED_OUT_DIR}")
+
+set(GENERATED_HEADERS "")
+
+foreach(pair IN LISTS EMBEDDED_ASSETS)
+    string(REPLACE ":" ";" pair_parts "${pair}")
+    list(GET pair_parts 0 asset_rel)
+    list(GET pair_parts 1 var_name)
+
+    set(asset_abs "${PROJECT_DIR}/${asset_rel}")
+    set(out_header "${EMBED_OUT_DIR}/${var_name}.h")
+
+    add_custom_command(
+        OUTPUT "${out_header}"
+        COMMAND ${CMAKE_COMMAND}
+            -DXXD=${XXD_EXECUTABLE}
+            -DINPUT=${asset_abs}
+            -DOUTPUT=${out_header}
+            -DVAR_NAME=${var_name}
+            -P "${PROJECT_DIR}/cmake/EmbedAsset.cmake"
+        DEPENDS "${asset_abs}" "${PROJECT_DIR}/cmake/EmbedAsset.cmake"
+        COMMENT "Embedding ${asset_rel} -> ${var_name}.h"
+        VERBATIM
+    )
+
+    list(APPEND GENERATED_HEADERS "${out_header}")
+endforeach()
+
+add_custom_target(generate_embedded_headers DEPENDS ${GENERATED_HEADERS})
+add_dependencies(game-pokemon-mahjong generate_embedded_headers)
+target_include_directories(game-pokemon-mahjong PRIVATE ${INCLUDE_DIR} "${EMBED_OUT_DIR}")
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER meta)

@@ -87,3 +87,6 @@ CMakeLists.txt.user*
 out/
 vcpkg_installed/
 .vscode/settings.json
+.cache/
+
+/generated/

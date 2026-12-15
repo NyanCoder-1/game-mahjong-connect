@@ -1,5 +1,6 @@
 #include "app-context.h"
 #include "game.h"
+#include <cglm/cglm.h>
 #include <stdbool.h>
 
 #if defined(USE_GLAD)
@@ -10,6 +11,8 @@
 
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
+#define STB_IMAGE_IMPLEMENTATION
+#include <stb_image.h>
 
 static void main_loop(AppContext *ctx);
 
@@ -63,6 +66,7 @@ static void main_loop(AppContext *ctx)
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
             ctx->isRunning = false;
+            return;
         }
     }
     int width, height;
@@ -72,12 +76,16 @@ static void main_loop(AppContext *ctx)
         ctx->windowWidth = width;
         ctx->windowHeight = height;
         glViewport(0, 0, ctx->windowWidth, ctx->windowHeight);
+        gameResizeWindow(ctx->gamedata, width, height);
         ctx->isResize = true;
     } else {
         ctx->isResize = false;
     }
-    glClearColor(0x25 / 255.f, 0xa9 / 255.f, 0xf8 / 255.f, 1.f);
+    glClearColor(0.f, 0.f, 0.f, 1.f);
+    // glClearColor(0x25 / 255.f, 0xa9 / 255.f, 0xf8 / 255.f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    gameRender(ctx->gamedata);
 
     SDL_GL_SwapWindow(ctx->window);
 }
@@ -143,13 +151,13 @@ static SDL_AppResult initGL(AppContext *ctx)
 
     SDL_ShowWindow(ctx->window);
 
-    glEnable(GL_DEPTH_TEST);
-    glEnable(GL_STENCIL_TEST);
+    // glEnable(GL_DEPTH_TEST);
+    // glEnable(GL_STENCIL_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glDepthMask(GL_TRUE);
-    glEnable(GL_CULL_FACE);
-    glFrontFace(GL_CW);
+    // glDepthMask(GL_TRUE);
+    // glEnable(GL_CULL_FACE);
+    // glFrontFace(GL_CW);
     SDL_GetWindowSize(ctx->window, &ctx->windowWidth, &ctx->windowHeight);
     glViewport(0, 0, ctx->windowWidth, ctx->windowHeight);
 
