@@ -20,14 +20,12 @@ static SDL_AppResult createWindow(AppContext *ctx);
 static SDL_AppResult initGL(AppContext *ctx);
 static void freeResources(AppContext *ctx);
 
-static SDL_AppResult SDL_Fail()
-{
+static SDL_AppResult SDL_Fail() {
     SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Error %s", SDL_GetError());
     return SDL_APP_FAILURE;
 }
 
-int main()
-{
+int main() {
     AppContext ctx = {
         .isRunning = true,
     };
@@ -60,8 +58,7 @@ int main()
     return 0;
 }
 
-static void main_loop(AppContext *ctx)
-{
+static void main_loop(AppContext *ctx) {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
@@ -98,8 +95,7 @@ enum {
     WindowMinimumWidth = 640,
     WindowMinimumHeight = 360
 };
-static SDL_AppResult createWindow(AppContext *ctx)
-{
+static SDL_AppResult createWindow(AppContext *ctx) {
 #ifdef _WIN32
     SDL_SetHint(SDL_HINT_VIDEO_FORCE_EGL, "1");
     SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER, "1");
@@ -125,18 +121,21 @@ static SDL_AppResult createWindow(AppContext *ctx)
 #ifdef __EMSCRIPTEN__
     int WindowInitialWidth = 1280;
     int WindowInitialHeight = 720;
-    emscripten_get_canvas_element_size("#canvas", &WindowInitialWidth, &WindowInitialHeight);
+    emscripten_get_canvas_element_size("#canvas", &WindowInitialWidth,
+                                       &WindowInitialHeight);
 #endif
-    ctx->window = SDL_CreateWindow("Window", WindowInitialWidth, WindowInitialHeight, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    ctx->window =
+        SDL_CreateWindow("Window", WindowInitialWidth, WindowInitialHeight,
+                         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!ctx->window) {
         return SDL_Fail();
     }
-    SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth, WindowMinimumHeight);
+    SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth,
+                             WindowMinimumHeight);
     // SDL_SetWindowRelativeMouseMode(ctx->window, true);
     return SDL_APP_CONTINUE;
 }
-static SDL_AppResult initGL(AppContext *ctx)
-{
+static SDL_AppResult initGL(AppContext *ctx) {
     SDL_GLContext glContext = SDL_GL_CreateContext(ctx->window);
     if (!glContext) {
         return SDL_Fail();
@@ -163,8 +162,7 @@ static SDL_AppResult initGL(AppContext *ctx)
 
     return SDL_APP_CONTINUE;
 }
-static void freeResources(AppContext *ctx)
-{
+static void freeResources(AppContext *ctx) {
     gameDestroy(ctx->gamedata);
 #if !__EMSCRIPTEN__
     SDL_DestroyWindow(ctx->window);
