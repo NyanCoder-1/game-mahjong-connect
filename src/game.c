@@ -31,6 +31,8 @@ enum {
     TILE_TEXTURE_HEIGHT = 56,
     ICONS_COLS_COUNT = 9,
     ICONS_ROWS_COUNT = 4,
+    QUAD_VERTICES_COUNT = LEVEL_WIDTH * LEVEL_HEIGHT * 4,
+    QUAD_INDICES_COUNT = LEVEL_WIDTH * LEVEL_HEIGHT * 6,
 };
 
 int gameCreate(AppContext *app) {
@@ -43,22 +45,18 @@ int gameCreate(AppContext *app) {
         Texture_LoadFromMemory(texture_tiles_data, texture_tiles_data_len);
     data->texture_icons =
         Texture_LoadFromMemory(texture_icons_data, texture_icons_data_len);
-    static const size_t vertices_tiles_count = LEVEL_WIDTH * LEVEL_HEIGHT * 4;
-    VertexTextured vertices_tiles[vertices_tiles_count];
-    static const size_t vertices_tiles_size =
-        vertices_tiles_count * sizeof(vertices_tiles[0]);
-    static const size_t indices_tiles_count = LEVEL_WIDTH * LEVEL_HEIGHT * 6;
-    uint16_t indices_tiles[indices_tiles_count];
-    static const size_t indices_tiles_size =
-        indices_tiles_count * sizeof(indices_tiles[0]);
+    VertexTextured vertices_tiles[QUAD_VERTICES_COUNT];
+    uint16_t indices_tiles[QUAD_INDICES_COUNT];
+    const size_t vertices_tiles_size = sizeof(vertices_tiles);
+    const size_t indices_tiles_size = sizeof(indices_tiles);
     for (uint32_t y = 0; y < LEVEL_HEIGHT; y++) {
         for (uint32_t x = 0; x < LEVEL_WIDTH; x++) {
             const uint64_t vertex_i = (x + y * LEVEL_WIDTH) * 4;
             // clang-format off: keep table alignment intact
-			vertices_tiles[vertex_i + 0] = (VertexTextured){.position = {x * TILE_WIDTH,                      y * TILE_HEIGHT,                       0.f}, .textureCoord = {0.f,     0.f}};
-			vertices_tiles[vertex_i + 1] = (VertexTextured){.position = {x * TILE_WIDTH + TILE_TEXTURE_WIDTH, y * TILE_HEIGHT,                       0.f}, .textureCoord = {1.f / 6, 0.f}};
-			vertices_tiles[vertex_i + 2] = (VertexTextured){.position = {x * TILE_WIDTH,                      y * TILE_HEIGHT + TILE_TEXTURE_HEIGHT, 0.f}, .textureCoord = {0.f,     .5f}};
-			vertices_tiles[vertex_i + 3] = (VertexTextured){.position = {x * TILE_WIDTH + TILE_TEXTURE_WIDTH, y * TILE_HEIGHT + TILE_TEXTURE_HEIGHT, 0.f}, .textureCoord = {1.f / 6, .5f}};
+            vertices_tiles[vertex_i + 0] = (VertexTextured){.position = {x * TILE_WIDTH,                      y * TILE_HEIGHT,                       0.f}, .textureCoord = {0.f,     0.f}};
+            vertices_tiles[vertex_i + 1] = (VertexTextured){.position = {x * TILE_WIDTH + TILE_TEXTURE_WIDTH, y * TILE_HEIGHT,                       0.f}, .textureCoord = {1.f / 6, 0.f}};
+            vertices_tiles[vertex_i + 2] = (VertexTextured){.position = {x * TILE_WIDTH,                      y * TILE_HEIGHT + TILE_TEXTURE_HEIGHT, 0.f}, .textureCoord = {0.f,     .5f}};
+            vertices_tiles[vertex_i + 3] = (VertexTextured){.position = {x * TILE_WIDTH + TILE_TEXTURE_WIDTH, y * TILE_HEIGHT + TILE_TEXTURE_HEIGHT, 0.f}, .textureCoord = {1.f / 6, .5f}};
             // clang-format on
             const uint64_t index_i = (x + y * LEVEL_WIDTH) * 6;
             indices_tiles[index_i + 0] = (uint16_t)(vertex_i + 0);
@@ -90,10 +88,10 @@ int gameCreate(AppContext *app) {
             const uint32_t tile_y = tile_id / ICONS_COLS_COUNT;
             const uint64_t vertex_i = i * 4;
             // clang-format off: keep table alignment intact
-			vertices_icons[vertex_i + 0] = (VertexTextured){.position = {x * TILE_WIDTH,       y * TILE_HEIGHT,       0.f}, .textureCoord = {(float)tile_x / ICONS_COLS_COUNT,       (float)tile_y / ICONS_ROWS_COUNT}};
-			vertices_icons[vertex_i + 1] = (VertexTextured){.position = {(x + 1) * TILE_WIDTH, y * TILE_HEIGHT,       0.f}, .textureCoord = {(float)(tile_x + 1) / ICONS_COLS_COUNT, (float)tile_y / ICONS_ROWS_COUNT}};
-			vertices_icons[vertex_i + 2] = (VertexTextured){.position = {x * TILE_WIDTH,       (y + 1) * TILE_HEIGHT, 0.f}, .textureCoord = {(float)tile_x / ICONS_COLS_COUNT,       (float)(tile_y + 1) / ICONS_ROWS_COUNT}};
-			vertices_icons[vertex_i + 3] = (VertexTextured){.position = {(x + 1) * TILE_WIDTH, (y + 1) * TILE_HEIGHT, 0.f}, .textureCoord = {(float)(tile_x + 1) / ICONS_COLS_COUNT, (float)(tile_y + 1) / ICONS_ROWS_COUNT}};
+            vertices_icons[vertex_i + 0] = (VertexTextured){.position = {x * TILE_WIDTH,       y * TILE_HEIGHT,       0.f}, .textureCoord = {(float)tile_x / ICONS_COLS_COUNT,       (float)tile_y / ICONS_ROWS_COUNT}};
+            vertices_icons[vertex_i + 1] = (VertexTextured){.position = {(x + 1) * TILE_WIDTH, y * TILE_HEIGHT,       0.f}, .textureCoord = {(float)(tile_x + 1) / ICONS_COLS_COUNT, (float)tile_y / ICONS_ROWS_COUNT}};
+            vertices_icons[vertex_i + 2] = (VertexTextured){.position = {x * TILE_WIDTH,       (y + 1) * TILE_HEIGHT, 0.f}, .textureCoord = {(float)tile_x / ICONS_COLS_COUNT,       (float)(tile_y + 1) / ICONS_ROWS_COUNT}};
+            vertices_icons[vertex_i + 3] = (VertexTextured){.position = {(x + 1) * TILE_WIDTH, (y + 1) * TILE_HEIGHT, 0.f}, .textureCoord = {(float)(tile_x + 1) / ICONS_COLS_COUNT, (float)(tile_y + 1) / ICONS_ROWS_COUNT}};
             // clang-format on
             const uint64_t index_i = i * 6;
             indices_icons[index_i + 0] = (uint16_t)(vertex_i + 0);

@@ -3,37 +3,41 @@
 #include <stdlib.h>
 #include <string.h>
 
+static GLuint compileShader(GLenum type, const char *src, const char *label) {
+    const GLuint shader = glCreateShader(type);
+    glShaderSource(shader, 1, &src, NULL);
+    glCompileShader(shader);
+
+    GLint ok = 0;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (ok == GL_FALSE) {
+        GLint len = 0;
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &len);
+        char *log = calloc(len > 0 ? len : 1, 1);
+        if (log) {
+            glGetShaderInfoLog(shader, len, NULL, log);
+            fprintf(stderr, "%s Shader Compilation Failed:\n%s\n", label, log);
+            free(log);
+        }
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
 Shader Shader_Create(const char *vertexShaderText,
                      const char *fragmentShaderText,
                      const AttribLocation *attribLocations, int attribCount) {
-    const GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertex_shader, 1, &vertexShaderText, NULL);
-    glCompileShader(vertex_shader);
-    GLint isCompiled = 0;
-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &isCompiled);
-    if (isCompiled == GL_FALSE) {
-        GLint maxLength = 0;
-        glGetShaderiv(vertex_shader, GL_INFO_LOG_LENGTH, &maxLength);
-        char *infoLog = malloc(maxLength);
-        glGetShaderInfoLog(vertex_shader, maxLength, &maxLength, &infoLog[0]);
+    const GLuint vertex_shader =
+        compileShader(GL_VERTEX_SHADER, vertexShaderText, "Vertex");
+    if (!vertex_shader)
+        return (Shader){0};
 
-        fprintf(stdout, "Vertex Shader Compilation Failed:\n%s\n", infoLog);
-        free(infoLog);
-    }
-
-    const GLuint fragment_shader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragment_shader, 1, &fragmentShaderText, NULL);
-    glCompileShader(fragment_shader);
-    isCompiled = 0;
-    glGetShaderiv(fragment_shader, GL_COMPILE_STATUS, &isCompiled);
-    if (isCompiled == GL_FALSE) {
-        GLint maxLength = 0;
-        glGetShaderiv(fragment_shader, GL_INFO_LOG_LENGTH, &maxLength);
-        char *infoLog = malloc(maxLength);
-        glGetShaderInfoLog(fragment_shader, maxLength, &maxLength, &infoLog[0]);
-
-        fprintf(stdout, "Vertex Shader Compilation Failed:\n%s\n", infoLog);
-        free(infoLog);
+    const GLuint fragment_shader =
+        compileShader(GL_FRAGMENT_SHADER, fragmentShaderText, "Fragment");
+    if (!fragment_shader) {
+        glDeleteShader(vertex_shader);
+        return (Shader){0};
     }
 
     const GLuint program = glCreateProgram();
@@ -51,6 +55,21 @@ Shader Shader_Create(const char *vertexShaderText,
     // is deleted
     glDeleteShader(vertex_shader);
     glDeleteShader(fragment_shader);
+
+    GLint isLinked = 0;
+    glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
+    if (isLinked == GL_FALSE) {
+        GLint maxLength = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &maxLength);
+        char *infoLog = calloc(maxLength > 0 ? maxLength : 1, 1);
+        if (infoLog) {
+            glGetProgramInfoLog(program, maxLength, NULL, infoLog);
+            fprintf(stderr, "Shader Program Linking Failed:\n%s\n", infoLog);
+            free(infoLog);
+        }
+        glDeleteProgram(program);
+        return (Shader){0};
+    }
 
     GLuint uniformLocationMVP = glGetUniformLocation(program, "MVP");
 

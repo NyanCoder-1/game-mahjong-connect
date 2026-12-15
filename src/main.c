@@ -20,7 +20,7 @@ static SDL_AppResult createWindow(AppContext *ctx);
 static SDL_AppResult initGL(AppContext *ctx);
 static void freeResources(AppContext *ctx);
 
-static SDL_AppResult SDL_Fail() {
+static SDL_AppResult SDL_Fail(void) {
     SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Error %s", SDL_GetError());
     return SDL_APP_FAILURE;
 }
@@ -32,14 +32,17 @@ int main() {
 
     SDL_AppResult result = createWindow(&ctx);
     if (result != SDL_APP_CONTINUE) {
+        freeResources(&ctx);
         return 1;
     }
     result = initGL(&ctx);
     if (result != SDL_APP_CONTINUE) {
+        freeResources(&ctx);
         return 1;
     }
 
     if (gameCreate(&ctx) != 0) {
+        freeResources(&ctx);
         return 1;
     }
 
@@ -80,7 +83,7 @@ static void main_loop(AppContext *ctx) {
     }
     glClearColor(0.f, 0.f, 0.f, 1.f);
     // glClearColor(0x25 / 255.f, 0xa9 / 255.f, 0xf8 / 255.f, 1.f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT);
 
     gameRender(ctx->gamedata);
 
@@ -113,12 +116,13 @@ static SDL_AppResult createWindow(AppContext *ctx) {
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
-    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 8);
+    SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 1);
     SDL_SetLogPriority(SDL_LOG_CATEGORY_VIDEO, SDL_LOG_PRIORITY_VERBOSE);
+#ifndef __EMSCRIPTEN__
     if (!SDL_GL_LoadLibrary(NULL)) {
         SDL_Log("GL load failed: %s", SDL_GetError());
     }
-#ifdef __EMSCRIPTEN__
+#else
     int WindowInitialWidth = 1280;
     int WindowInitialHeight = 720;
     emscripten_get_canvas_element_size("#canvas", &WindowInitialWidth,
@@ -158,7 +162,8 @@ static SDL_AppResult initGL(AppContext *ctx) {
     // glDepthMask(GL_TRUE);
     // glEnable(GL_CULL_FACE);
     // glFrontFace(GL_CW);
-    SDL_GetWindowSize(ctx->window, &ctx->windowWidth, &ctx->windowHeight);
+    SDL_GetWindowSizeInPixels(ctx->window, &ctx->windowWidth,
+                              &ctx->windowHeight);
     glViewport(0, 0, ctx->windowWidth, ctx->windowHeight);
 
     return SDL_APP_CONTINUE;
