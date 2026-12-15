@@ -13,6 +13,7 @@
 typedef struct AppContext {
     void *gamedata;
     SDL_Window *window;
+    SDL_GLContext glContext;
     int windowWidth;
     int windowHeight;
     double mousePositionX;

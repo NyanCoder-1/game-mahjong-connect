@@ -140,6 +140,7 @@ static SDL_AppResult initGL(AppContext *ctx) {
     if (!glContext) {
         return SDL_Fail();
     }
+    ctx->glContext = glContext;
 
 #if defined(USE_GLAD)
     if (!gladLoadGLES2((GLADloadfunc)SDL_GL_GetProcAddress)) {
@@ -165,6 +166,7 @@ static SDL_AppResult initGL(AppContext *ctx) {
 static void freeResources(AppContext *ctx) {
     gameDestroy(ctx->gamedata);
 #if !__EMSCRIPTEN__
+    SDL_GL_DestroyContext(ctx->glContext);
     SDL_DestroyWindow(ctx->window);
     SDL_Quit();
 #endif
