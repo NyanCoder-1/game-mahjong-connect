@@ -80,7 +80,7 @@ set(INCLUDE_DIR
 )
 
 add_executable(game-pokemon-mahjong src/main.c
-    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h" "src/mesh.c" "src/shader.c" "src/texture.c")
+    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h" "src/mesh.c" "src/shader.c" "src/texture.c" "src/tile-batch.c")
 
 add_library(gles3 INTERFACE)
 

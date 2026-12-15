@@ -1,17 +1,30 @@
 #ifndef LEVEL_H
 #define LEVEL_H
 
+#include <stdbool.h>
 #include <stdint.h>
+
+enum CellFlags {
+    CELL_SELECTED = 1 << 0,  // 0b001, player clicked this tile
+    CELL_HOVER    = 1 << 1,  // 0b010, mouse is over it
+    CELL_HINT     = 1 << 2,  // 0b100, highlighted by a hint
+};
+
+typedef struct Cell {
+    uint8_t icon;
+    uint8_t flags;
+} Cell;
 
 enum {
     LEVEL_WIDTH = 16,
     LEVEL_HEIGHT = 9,
+    LEVEL_CELLS = LEVEL_WIDTH * LEVEL_HEIGHT,
+    ICON_TYPES = 36,
+    TILE_COLORS = 6,
+    ICONS_COLS_COUNT = 9,
+    ICONS_ROWS_COUNT = 4,
 };
 
-enum LevelCells {
-    LEVELCELL_CLEAR,
-    LEVELCELL_DUMMY,
-};
 enum LevelLogic {
     LEVELLOGIC_SIMPLE,
     LEVELLOGIC_UP,
@@ -25,8 +38,9 @@ enum LevelLogic {
 };
 
 typedef struct Level {
-    enum LevelCells cells[LEVEL_HEIGHT * LEVEL_WIDTH];
+    Cell cells[LEVEL_CELLS];
     enum LevelLogic logic;
+    uint8_t color;
 } Level;
 
 void levelInit(Level *lvl, uint32_t level);
