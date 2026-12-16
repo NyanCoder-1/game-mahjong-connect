@@ -137,7 +137,7 @@ if(WIN32)
             $<TARGET_FILE_DIR:game-pokemon-mahjong>
         COMMAND_EXPAND_LISTS)
 elseif (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
-    target_link_options(game-pokemon-mahjong PRIVATE "SHELL:-sFULL_ES3=1 -sSTACK_SIZE=8388608 -sALLOW_MEMORY_GROWTH -sFILESYSTEM=1 --preload-file ${PROJECT_DIR}/assets@assets/")
+    target_link_options(game-pokemon-mahjong PRIVATE "SHELL:-sFULL_ES3=1 -sSTACK_SIZE=8388608 -sALLOW_MEMORY_GROWTH -sFILESYSTEM=1")
 else() # Linux
     find_package(OpenGL REQUIRED COMPONENTS GLES3)
     target_link_libraries(gles3 INTERFACE OpenGL::GLES3)
@@ -153,6 +153,10 @@ find_program(XXD_EXECUTABLE xxd REQUIRED)
 set(EMBEDDED_ASSETS
     "assets/tiles.png:texture_tiles_data"
     "assets/icons.png:texture_icons_data"
+    "assets/soundfont.sf2:soundfont"
+    "assets/1.mid:bgm1"
+    "assets/2.mid:bgm2"
+    "assets/3.mid:bgm3"
 )
 
 set(EMBED_OUT_DIR "${PROJECT_DIR}/generated")

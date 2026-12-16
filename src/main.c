@@ -1,5 +1,10 @@
 #include "app-context.h"
+#include "bgm1.h"
+#include "bgm2.h"
+#include "bgm3.h"
 #include "game.h"
+#include "music.h"
+#include "soundfont.h"
 #include <cglm/cglm.h>
 #include <stdbool.h>
 #include <time.h>
@@ -28,9 +33,10 @@ static void freeResources(AppContext *ctx);
 
 static void onMusicTrackEnd(void *userdata, size_t trackIndex);
 
-static const char *const musicFiles[] = {"assets/1.mid", "assets/2.mid", "assets/3.mid"};
+// static const char *const musicFiles[] = {"assets/1.mid", "assets/2.mid", "assets/3.mid"};
+static const MusicData musicFilesData[] = {(MusicData){.data = bgm1, .size = bgm1_len}, (MusicData){.data = bgm2, .size = bgm2_len}, (MusicData){.data = bgm3, .size = bgm3_len}};
 
-enum { MusicFileCount = sizeof(musicFiles) / sizeof(musicFiles[0]) };
+enum { MusicFileCount = sizeof(musicFilesData) / sizeof(musicFilesData[0]) };
 
 static SDL_AppResult SDL_Fail() {
     SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Error %s", SDL_GetError());
@@ -63,7 +69,8 @@ int main() {
     SDL_GetWindowSizeInPixels(ctx.window, &width, &height);
     gameResizeWindow(ctx.gamedata, width, height);
 
-    ctx.music = musicCreate("assets/soundfont.sf2", musicFiles, MusicFileCount, onMusicTrackEnd, &ctx);
+    // ctx.music = musicCreate("assets/soundfont.sf2", musicFiles, MusicFileCount, onMusicTrackEnd, &ctx);
+    ctx.music = musicCreateFromMemory((MusicData){.data = soundfont, .size = soundfont_len}, musicFilesData, MusicFileCount, onMusicTrackEnd, &ctx);
     if (!ctx.music) {
         SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Music initialization failed");
         freeResources(&ctx);
