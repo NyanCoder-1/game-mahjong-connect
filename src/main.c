@@ -14,13 +14,25 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#include <emscripten/html5.h>
+#endif
+
 static void main_loop(AppContext *ctx);
 
 static SDL_AppResult createWindow(AppContext *ctx);
 static SDL_AppResult initGL(AppContext *ctx);
 static void freeResources(AppContext *ctx);
 
-static SDL_AppResult SDL_Fail(void) {
+static void onMusicTrackEnd(void *userdata, size_t trackIndex);
+
+static const char *const musicFiles[] = {"assets/1.mid", "assets/2.mid",
+                                         "assets/3.mid"};
+
+enum { MusicFileCount = sizeof(musicFiles) / sizeof(musicFiles[0]) };
+
+static SDL_AppResult SDL_Fail() {
     SDL_LogError(SDL_LOG_CATEGORY_CUSTOM, "Error %s", SDL_GetError());
     return SDL_APP_FAILURE;
 }
@@ -45,6 +57,21 @@ int main() {
         freeResources(&ctx);
         return 1;
     }
+    int width, height;
+    SDL_GetWindowSizeInPixels(ctx.window, &width, &height);
+    gameResizeWindow(ctx.gamedata, width, height);
+
+    ctx.music = musicCreate("assets/soundfont.sf2", musicFiles, MusicFileCount,
+                            onMusicTrackEnd, &ctx);
+    if (!ctx.music) {
+        SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Music initialization failed");
+        freeResources(&ctx);
+        return 1;
+    }
+    if (!musicPlay(ctx.music)) {
+        freeResources(&ctx);
+        return 1;
+    }
 
 #if __EMSCRIPTEN__
     // on Emscripten, we cannot have an infinite loop in main. Instead, we must
@@ -62,6 +89,8 @@ int main() {
 }
 
 static void main_loop(AppContext *ctx) {
+    musicUpdate(ctx->music);
+
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
         if (event.type == SDL_EVENT_QUIT) {
@@ -169,10 +198,24 @@ static SDL_AppResult initGL(AppContext *ctx) {
     return SDL_APP_CONTINUE;
 }
 static void freeResources(AppContext *ctx) {
+    musicDestroy(ctx->music);
+    ctx->music = NULL;
+
     gameDestroy(ctx->gamedata);
 #if !__EMSCRIPTEN__
-    SDL_GL_DestroyContext(ctx->glContext);
-    SDL_DestroyWindow(ctx->window);
+    if (ctx->glContext)
+        SDL_GL_DestroyContext(ctx->glContext);
+    if (ctx->window)
+        SDL_DestroyWindow(ctx->window);
     SDL_Quit();
 #endif
+}
+
+static void onMusicTrackEnd(void *userdata, size_t trackIndex) {
+    AppContext *ctx = userdata;
+
+    // SDL_Log("Music track finished!");
+
+    // Game logic goes here.
+    // For example: transition to another screen.
 }

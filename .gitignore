@@ -90,3 +90,5 @@ vcpkg_installed/
 .cache/
 
 /generated/
+/embuild/*
+!/embuild/index.html

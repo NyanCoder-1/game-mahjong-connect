@@ -37,7 +37,7 @@
             "command": "bash",
             "args": [
                 "-c",
-                "source ${config:emsdk_env} && emcmake cmake -S ${workspaceFolder} -B ${workspaceFolder}/embuild && cmake --build ${workspaceFolder}/embuild",
+                "source ${config:emsdk_env} && emcmake cmake -S ${workspaceFolder} -B ${workspaceFolder}/embuild -DCMAKE_BUILD_TYPE=${config:cmake_build_type} && cmake --build ${workspaceFolder}/embuild",
             ],
             "group": {
                 "kind": "build",

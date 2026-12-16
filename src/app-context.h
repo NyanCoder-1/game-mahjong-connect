@@ -1,6 +1,7 @@
 #ifndef APP_CONTEXT_H
 #define APP_CONTEXT_H
 
+#include "music.h"
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
 
@@ -18,6 +19,8 @@ typedef struct AppContext {
     int windowHeight;
     double mousePositionX;
     double mousePositionY;
+
+    MusicPlayer *music;
 
     bool isRunning : 1;
     bool isResize : 1;

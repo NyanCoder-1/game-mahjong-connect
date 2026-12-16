@@ -4,7 +4,7 @@ project(game-pokemon-mahjong LANGUAGES C)
 
 set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_STANDARD_REQUIRED ON)
-set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_C_EXTENSIONS ON)
 #set(CMAKE_COMPILE_WARNING_AS_ERROR ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -72,15 +72,49 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
+#===============================================================================
+# miniaudio
+#===============================================================================
+set(ENABLE_SF3 ON CACHE BOOL "" FORCE)
+set(STB_VORBIS ON CACHE BOOL "" FORCE)
+set(WITH_FLOAT ON CACHE BOOL "" FORCE)
+set(FLUIDLITE_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(FLUIDLITE_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+
+set(MINIAUDIO_INSTALL OFF CACHE BOOL "" FORCE)
+set(MINIAUDIO_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(MINIAUDIO_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(MINIAUDIO_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(MINIAUDIO_NO_LIBVORBIS ON CACHE BOOL "" FORCE)
+set(MINIAUDIO_NO_LIBOPUS ON CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    miniaudio
+    GIT_REPOSITORY https://github.com/mackron/miniaudio.git
+    GIT_TAG        0.11.26
+    GIT_SHALLOW    TRUE
+)
+
+#===============================================================================
+# tsf_tml
+#===============================================================================
+FetchContent_Declare(
+    tsf_tml
+    GIT_REPOSITORY https://github.com/schellingb/TinySoundFont.git
+    GIT_TAG        853a0a171759f1ddba0de1442133a75912bbeffa
+    GIT_SHALLOW    FALSE
+)
+FetchContent_MakeAvailable(miniaudio tsf_tml)
+
 set(INCLUDE_DIR
     ${SOURCE_DIR}
     ${sdl_SOURCE_DIR}/include
     ${cglm_SOURCE_DIR}/include
-    ${stb_SOURCE_DIR}/
+    ${stb_SOURCE_DIR}
+    ${tsf_tml_SOURCE_DIR}
 )
 
 add_executable(game-pokemon-mahjong src/main.c
-    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h" "src/mesh.c" "src/shader.c" "src/texture.c" "src/tile-batch.c")
+    src/app-context.h "src/game.c" "src/game.h" "src/level.c" "src/level.h" "src/mesh.c" "src/shader.c" "src/texture.c" "src/tile-batch.c" "src/music.c")
 
 add_library(gles3 INTERFACE)
 
@@ -102,12 +136,14 @@ if(WIN32)
             "${ANGLE_DLL_DIR}/${ANGLE_ZLIB_DLL}"
             $<TARGET_FILE_DIR:game-pokemon-mahjong>
         COMMAND_EXPAND_LISTS)
+elseif (${CMAKE_SYSTEM_NAME} MATCHES "Emscripten")
+    target_link_options(game-pokemon-mahjong PRIVATE "SHELL:-sFULL_ES3=1 -sSTACK_SIZE=8388608 -sALLOW_MEMORY_GROWTH -sFILESYSTEM=1 --preload-file ${PROJECT_DIR}/assets@assets/")
 else() # Linux
     find_package(OpenGL REQUIRED COMPONENTS GLES3)
     target_link_libraries(gles3 INTERFACE OpenGL::GLES3)
 endif()
 
-target_link_libraries(game-pokemon-mahjong PRIVATE gles3 SDL3::SDL3 cglm)
+target_link_libraries(game-pokemon-mahjong PRIVATE gles3 SDL3::SDL3 cglm miniaudio)
 
 #===============================================================================
 # embed assets

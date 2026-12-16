@@ -139,6 +139,7 @@ int gameCreate(AppContext *app) {
     data->uniforms[UNI_QUAD] = (UniformLocation){.name = "uQuadSize"};
     data->uniforms[UNI_GRID] = (UniformLocation){.name = "uGrid"};
     data->uniforms[UNI_PASS] = (UniformLocation){.name = "uPass"};
+    data->uniforms[UNI_COLOR] = (UniformLocation){.name = "uColor"};
     Shader_GetUniformLocations(data->shader, data->uniforms, UNI_COUNT);
 
     data->batch = TileBatch_Create(0, LEVEL_CELLS);
