@@ -17,16 +17,7 @@
 #define TML_IMPLEMENTATION
 #include <tml.h>
 
-enum {
-    MusicChannels = 2,
-    MusicSampleRate = 44100,
-    MusicMaxVoices = 256,
-    MusicMaxRenderBlock = 1024,
-    MusicMidiChannels = 16,
-    MusicVolumeScale = 10000,
-    MusicEventQueueSize = 32,
-    MusicStopFlushFrames = 1024
-};
+enum { MusicChannels = 2, MusicSampleRate = 44100, MusicMaxVoices = 256, MusicMaxRenderBlock = 1024, MusicMidiChannels = 16, MusicVolumeScale = 10000, MusicEventQueueSize = 32, MusicStopFlushFrames = 1024 };
 
 struct MusicPlayer {
     tsf *synth;
@@ -65,8 +56,7 @@ struct MusicPlayer {
 /* Internal helpers                                                          */
 /* ------------------------------------------------------------------------- */
 
-static void musicAudioCallback(ma_device *device, void *output,
-                               const void *input, ma_uint32 frameCount);
+static void musicAudioCallback(ma_device *device, void *output, const void *input, ma_uint32 frameCount);
 
 static void musicApplyChannelDefaults(MusicPlayer *player) {
     for (int channel = 0; channel < MusicMidiChannels; ++channel) {
@@ -118,10 +108,7 @@ static void musicResetPlayback(MusicPlayer *player) {
     SDL_SetAtomicInt(&player->publishedTrack, 0);
 }
 
-static uint64_t musicEventFrame(const MusicPlayer *player,
-                                const tml_message *event) {
-    return (uint64_t)event->time * player->sampleRate / 1000;
-}
+static uint64_t musicEventFrame(const MusicPlayer *player, const tml_message *event) { return (uint64_t)event->time * player->sampleRate / 1000; }
 
 static void musicQueueTrackEnd(MusicPlayer *player, size_t trackIndex) {
     int write = SDL_GetAtomicInt(&player->eventWrite);
@@ -164,13 +151,11 @@ static void musicDispatchEvent(MusicPlayer *player, const tml_message *event) {
         break;
 
     case TML_CONTROL_CHANGE:
-        tsf_channel_midi_control(synth, channel, (unsigned char)event->control,
-                                 (unsigned char)event->control_value);
+        tsf_channel_midi_control(synth, channel, (unsigned char)event->control, (unsigned char)event->control_value);
         break;
 
     case TML_PROGRAM_CHANGE:
-        tsf_channel_set_presetnumber(
-            synth, channel, (unsigned char)event->program, channel == 9);
+        tsf_channel_set_presetnumber(synth, channel, (unsigned char)event->program, channel == 9);
         break;
 
     case TML_PITCH_BEND:
@@ -217,8 +202,7 @@ static float musicGetOutputGain(MusicPlayer *player) {
     return (float)SDL_GetAtomicInt(&player->volume) / (float)MusicVolumeScale;
 }
 
-static void musicRenderBlock(MusicPlayer *player, float *output,
-                             ma_uint32 frames, float gain) {
+static void musicRenderBlock(MusicPlayer *player, float *output, ma_uint32 frames, float gain) {
     tsf_render_float(player->synth, output, (int)frames, 0);
 
     size_t sampleCount = (size_t)frames * MusicChannels;
@@ -232,23 +216,15 @@ static void musicRenderBlock(MusicPlayer *player, float *output,
 /* Public API                                                                */
 /* ------------------------------------------------------------------------- */
 
-static MusicPlayer *
-musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
-                    const char *const midiPaths[], const MusicData midiMemory[],
-                    size_t trackCount, MusicTrackEndCallback onTrackEnd,
-                    void *userdata) {
+static MusicPlayer *musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory, const char *const midiPaths[], const MusicData midiMemory[], size_t trackCount, MusicTrackEndCallback onTrackEnd, void *userdata) {
     bool soundfontFromMemory = soundfontMemory != NULL;
     bool midiFromMemory = midiMemory != NULL;
 
-    if ((!soundfontPath && !soundfontFromMemory) ||
-        (!midiPaths && !midiFromMemory) || trackCount == 0 ||
-        trackCount > (size_t)INT_MAX) {
+    if ((!soundfontPath && !soundfontFromMemory) || (!midiPaths && !midiFromMemory) || trackCount == 0 || trackCount > (size_t)INT_MAX) {
         return NULL;
     }
 
-    if (soundfontFromMemory &&
-        (!soundfontMemory->data || soundfontMemory->size == 0 ||
-         soundfontMemory->size > (size_t)INT_MAX)) {
+    if (soundfontFromMemory && (!soundfontMemory->data || soundfontMemory->size == 0 || soundfontMemory->size > (size_t)INT_MAX)) {
         return NULL;
     }
 
@@ -269,13 +245,11 @@ musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
     /* Load every MIDI file. */
     for (size_t i = 0; i < trackCount; ++i) {
         if (midiFromMemory) {
-            if (!midiMemory[i].data || midiMemory[i].size == 0 ||
-                midiMemory[i].size > (size_t)INT_MAX) {
+            if (!midiMemory[i].data || midiMemory[i].size == 0 || midiMemory[i].size > (size_t)INT_MAX) {
                 goto fail;
             }
 
-            player->tracks[i] =
-                tml_load_memory(midiMemory[i].data, (int)midiMemory[i].size);
+            player->tracks[i] = tml_load_memory(midiMemory[i].data, (int)midiMemory[i].size);
         } else {
             if (!midiPaths[i]) {
                 goto fail;
@@ -286,11 +260,9 @@ musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
 
         if (!player->tracks[i]) {
             if (midiFromMemory)
-                SDL_LogError(SDL_LOG_CATEGORY_AUDIO,
-                             "Failed to load MIDI track %zu", i);
+                SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to load MIDI track %zu", i);
             else
-                SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to load MIDI: %s",
-                             midiPaths[i]);
+                SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to load MIDI: %s", midiPaths[i]);
             goto fail;
         }
     }
@@ -298,13 +270,9 @@ musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
     player->nextMessage = player->tracks[0];
 
     /* Load SoundFont. */
-    player->synth =
-        soundfontFromMemory
-            ? tsf_load_memory(soundfontMemory->data, (int)soundfontMemory->size)
-            : tsf_load_filename(soundfontPath);
+    player->synth = soundfontFromMemory ? tsf_load_memory(soundfontMemory->data, (int)soundfontMemory->size) : tsf_load_filename(soundfontPath);
     if (!player->synth) {
-        SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to load SoundFont: %s",
-                     soundfontPath);
+        SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to load SoundFont: %s", soundfontPath);
         goto fail;
     }
 
@@ -313,8 +281,7 @@ musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
     }
 
     /* Configure miniaudio. */
-    ma_device_config deviceConfig =
-        ma_device_config_init(ma_device_type_playback);
+    ma_device_config deviceConfig = ma_device_config_init(ma_device_type_playback);
 
     deviceConfig.playback.format = ma_format_f32;
     deviceConfig.playback.channels = MusicChannels;
@@ -323,16 +290,14 @@ musicCreateInternal(const char *soundfontPath, const MusicData *soundfontMemory,
     deviceConfig.pUserData = player;
 
     if (ma_device_init(NULL, &deviceConfig, &player->device) != MA_SUCCESS) {
-        SDL_LogError(SDL_LOG_CATEGORY_AUDIO,
-                     "Failed to initialize audio device");
+        SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to initialize audio device");
         goto fail;
     }
 
     player->deviceInitialized = true;
     player->sampleRate = player->device.sampleRate;
 
-    tsf_set_output(player->synth, TSF_STEREO_INTERLEAVED,
-                   (int)player->sampleRate, 0.0f);
+    tsf_set_output(player->synth, TSF_STEREO_INTERLEAVED, (int)player->sampleRate, 0.0f);
 
     tsf_set_volume(player->synth, 0.8f);
 
@@ -355,21 +320,9 @@ fail:
     return NULL;
 }
 
-MusicPlayer *musicCreate(const char *soundfontPath,
-                         const char *const midiPaths[], size_t trackCount,
-                         MusicTrackEndCallback onTrackEnd, void *userdata) {
-    return musicCreateInternal(soundfontPath, NULL, midiPaths, NULL, trackCount,
-                               onTrackEnd, userdata);
-}
+MusicPlayer *musicCreate(const char *soundfontPath, const char *const midiPaths[], size_t trackCount, MusicTrackEndCallback onTrackEnd, void *userdata) { return musicCreateInternal(soundfontPath, NULL, midiPaths, NULL, trackCount, onTrackEnd, userdata); }
 
-MusicPlayer *musicCreateFromMemory(MusicData soundfont,
-                                   const MusicData midiTracks[],
-                                   size_t trackCount,
-                                   MusicTrackEndCallback onTrackEnd,
-                                   void *userdata) {
-    return musicCreateInternal(NULL, &soundfont, NULL, midiTracks, trackCount,
-                               onTrackEnd, userdata);
-}
+MusicPlayer *musicCreateFromMemory(MusicData soundfont, const MusicData midiTracks[], size_t trackCount, MusicTrackEndCallback onTrackEnd, void *userdata) { return musicCreateInternal(NULL, &soundfont, NULL, midiTracks, trackCount, onTrackEnd, userdata); }
 
 bool musicPlay(MusicPlayer *player) {
     if (!player) {
@@ -378,8 +331,7 @@ bool musicPlay(MusicPlayer *player) {
 
     if (!player->deviceStarted) {
         if (ma_device_start(&player->device) != MA_SUCCESS) {
-            SDL_LogError(SDL_LOG_CATEGORY_AUDIO,
-                         "Failed to start audio device");
+            SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Failed to start audio device");
             return false;
         }
 
@@ -433,8 +385,7 @@ float musicGetVolume(const MusicPlayer *player) {
         return 0.0f;
     }
 
-    return (float)SDL_GetAtomicInt((SDL_AtomicInt *)&player->volume) /
-           (float)MusicVolumeScale;
+    return (float)SDL_GetAtomicInt((SDL_AtomicInt *)&player->volume) / (float)MusicVolumeScale;
 }
 
 void musicSetMuted(MusicPlayer *player, bool muted) {
@@ -483,8 +434,7 @@ size_t musicGetCurrentTrack(const MusicPlayer *player) {
 /* Audio callback                                                            */
 /* ------------------------------------------------------------------------- */
 
-static void musicAudioCallback(ma_device *device, void *output,
-                               const void *input, ma_uint32 frameCount) {
+static void musicAudioCallback(ma_device *device, void *output, const void *input, ma_uint32 frameCount) {
     MusicPlayer *player = device->pUserData;
     float *out = output;
 
@@ -529,9 +479,7 @@ static void musicAudioCallback(ma_device *device, void *output,
         /*
          * Dispatch all MIDI events due at the current sample position.
          */
-        while (player->nextMessage &&
-               musicEventFrame(player, player->nextMessage) <=
-                   player->framePosition) {
+        while (player->nextMessage && musicEventFrame(player, player->nextMessage) <= player->framePosition) {
 
             musicDispatchEvent(player, player->nextMessage);
             player->nextMessage = player->nextMessage->next;
@@ -564,8 +512,7 @@ static void musicAudioCallback(ma_device *device, void *output,
 
         /* Do not render across the next MIDI event. */
         if (player->nextMessage) {
-            uint64_t untilEvent = musicEventFrame(player, player->nextMessage) -
-                                  player->framePosition;
+            uint64_t untilEvent = musicEventFrame(player, player->nextMessage) - player->framePosition;
 
             if (untilEvent < block) {
                 block = (ma_uint32)untilEvent;

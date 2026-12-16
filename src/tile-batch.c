@@ -8,12 +8,10 @@ TileBatch TileBatch_Create(GLuint loc, int capacity) {
 
     glGenBuffers(1, &b.vbo);
     glBindBuffer(GL_ARRAY_BUFFER, b.vbo);
-    glBufferData(GL_ARRAY_BUFFER, capacity * sizeof(TileInstance), NULL,
-                 GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, capacity * sizeof(TileInstance), NULL, GL_DYNAMIC_DRAW);
 
     glEnableVertexAttribArray(loc);
-    glVertexAttribIPointer(loc, 4, GL_UNSIGNED_BYTE, sizeof(TileInstance),
-                           (const void *)0);
+    glVertexAttribIPointer(loc, 4, GL_UNSIGNED_BYTE, sizeof(TileInstance), (const void *)0);
     glVertexAttribDivisor(loc, 1); // <- this line is "instancing"
 
     glBindVertexArray(0);

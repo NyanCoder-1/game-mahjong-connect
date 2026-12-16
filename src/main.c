@@ -27,8 +27,7 @@ static void freeResources(AppContext *ctx);
 
 static void onMusicTrackEnd(void *userdata, size_t trackIndex);
 
-static const char *const musicFiles[] = {"assets/1.mid", "assets/2.mid",
-                                         "assets/3.mid"};
+static const char *const musicFiles[] = {"assets/1.mid", "assets/2.mid", "assets/3.mid"};
 
 enum { MusicFileCount = sizeof(musicFiles) / sizeof(musicFiles[0]) };
 
@@ -61,8 +60,7 @@ int main() {
     SDL_GetWindowSizeInPixels(ctx.window, &width, &height);
     gameResizeWindow(ctx.gamedata, width, height);
 
-    ctx.music = musicCreate("assets/soundfont.sf2", musicFiles, MusicFileCount,
-                            onMusicTrackEnd, &ctx);
+    ctx.music = musicCreate("assets/soundfont.sf2", musicFiles, MusicFileCount, onMusicTrackEnd, &ctx);
     if (!ctx.music) {
         SDL_LogError(SDL_LOG_CATEGORY_AUDIO, "Music initialization failed");
         freeResources(&ctx);
@@ -154,17 +152,13 @@ static SDL_AppResult createWindow(AppContext *ctx) {
 #else
     int WindowInitialWidth = 1280;
     int WindowInitialHeight = 720;
-    emscripten_get_canvas_element_size("#canvas", &WindowInitialWidth,
-                                       &WindowInitialHeight);
+    emscripten_get_canvas_element_size("#canvas", &WindowInitialWidth, &WindowInitialHeight);
 #endif
-    ctx->window =
-        SDL_CreateWindow("Window", WindowInitialWidth, WindowInitialHeight,
-                         SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+    ctx->window = SDL_CreateWindow("Window", WindowInitialWidth, WindowInitialHeight, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
     if (!ctx->window) {
         return SDL_Fail();
     }
-    SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth,
-                             WindowMinimumHeight);
+    SDL_SetWindowMinimumSize(ctx->window, WindowMinimumWidth, WindowMinimumHeight);
     // SDL_SetWindowRelativeMouseMode(ctx->window, true);
     return SDL_APP_CONTINUE;
 }
@@ -191,8 +185,7 @@ static SDL_AppResult initGL(AppContext *ctx) {
     // glDepthMask(GL_TRUE);
     // glEnable(GL_CULL_FACE);
     // glFrontFace(GL_CW);
-    SDL_GetWindowSizeInPixels(ctx->window, &ctx->windowWidth,
-                              &ctx->windowHeight);
+    SDL_GetWindowSizeInPixels(ctx->window, &ctx->windowWidth, &ctx->windowHeight);
     glViewport(0, 0, ctx->windowWidth, ctx->windowHeight);
 
     return SDL_APP_CONTINUE;

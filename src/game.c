@@ -44,13 +44,9 @@ static void rebuildBatch(struct GameData *d);
 int gameCreate(AppContext *app) {
     struct GameData *data = calloc(1, sizeof(struct GameData));
     app->gamedata = data;
-    data->shader = Shader_Create(level_shader_vert_src, level_shader_frag_src,
-                                 vertexTexturedAttributeLocations,
-                                 vertexTexturedAttributeLocationsLength);
-    data->texture_tiles =
-        Texture_LoadFromMemory(texture_tiles_data, texture_tiles_data_len);
-    data->texture_icons =
-        Texture_LoadFromMemory(texture_icons_data, texture_icons_data_len);
+    data->shader = Shader_Create(level_shader_vert_src, level_shader_frag_src, vertexTexturedAttributeLocations, vertexTexturedAttributeLocationsLength);
+    data->texture_tiles = Texture_LoadFromMemory(texture_tiles_data, texture_tiles_data_len);
+    data->texture_icons = Texture_LoadFromMemory(texture_icons_data, texture_icons_data_len);
     // VertexTextured vertices_tiles[QUAD_VERTICES_COUNT];
     // uint16_t indices_tiles[QUAD_INDICES_COUNT];
     // const size_t vertices_tiles_size = sizeof(vertices_tiles);
@@ -132,8 +128,7 @@ int gameCreate(AppContext *app) {
     //                 vertices_icons, vertices_icons_size, indices_icons,
     //                 indices_icons_size, MeshIndexTypeUint16);
     static const AttribLocation attribs[] = {{.name = "inTile", .location = 0}};
-    data->shader =
-        Shader_Create(level_shader_vert_src, level_shader_frag_src, attribs, 1);
+    data->shader = Shader_Create(level_shader_vert_src, level_shader_frag_src, attribs, 1);
 
     data->uniforms[UNI_PITCH] = (UniformLocation){.name = "uPitch"};
     data->uniforms[UNI_QUAD] = (UniformLocation){.name = "uQuadSize"};
@@ -163,10 +158,8 @@ void gameRender(void *gamedata) {
     struct GameData *data = gamedata;
     Shader_Apply(data->shader);
     mat4 model = GLM_MAT4_IDENTITY_INIT;
-    const int horizontal_offset =
-        (int)(data->width - TILE_WIDTH * LEVEL_WIDTH) / 2;
-    const int vertical_offset =
-        (int)(data->height - TILE_HEIGHT * LEVEL_HEIGHT) / 2;
+    const int horizontal_offset = (int)(data->width - TILE_WIDTH * LEVEL_WIDTH) / 2;
+    const int vertical_offset = (int)(data->height - TILE_HEIGHT * LEVEL_HEIGHT) / 2;
     glm_translate_make(model, (vec3){horizontal_offset, vertical_offset, 0.f});
     mat4 mvp = GLM_MAT4_IDENTITY_INIT;
     glm_mat4_mul(data->matrix_projection, model, mvp);
@@ -174,16 +167,14 @@ void gameRender(void *gamedata) {
     glUniform2f(data->uniforms[UNI_PITCH].location, TILE_WIDTH, TILE_HEIGHT);
 
     glUniform1i(data->uniforms[UNI_PASS].location, 0);
-    glUniform2f(data->uniforms[UNI_QUAD].location, TILE_TEXTURE_WIDTH,
-                TILE_TEXTURE_HEIGHT);
+    glUniform2f(data->uniforms[UNI_QUAD].location, TILE_TEXTURE_WIDTH, TILE_TEXTURE_HEIGHT);
     glUniform2i(data->uniforms[UNI_GRID].location, 6, 2);
     Texture_Bind(data->texture_tiles);
     TileBatch_Render(data->batch);
 
     glUniform1i(data->uniforms[UNI_PASS].location, 1);
     glUniform2f(data->uniforms[UNI_QUAD].location, TILE_WIDTH, TILE_HEIGHT);
-    glUniform2i(data->uniforms[UNI_GRID].location, ICONS_COLS_COUNT,
-                ICONS_ROWS_COUNT);
+    glUniform2i(data->uniforms[UNI_GRID].location, ICONS_COLS_COUNT, ICONS_ROWS_COUNT);
     glUniform1i(data->uniforms[UNI_COLOR].location, data->lvl.color);
     Texture_Bind(data->texture_icons);
     TileBatch_Render(data->batch);

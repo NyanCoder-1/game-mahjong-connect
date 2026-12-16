@@ -25,16 +25,12 @@ static GLuint compileShader(GLenum type, const char *src, const char *label) {
     return shader;
 }
 
-Shader Shader_Create(const char *vertexShaderText,
-                     const char *fragmentShaderText,
-                     const AttribLocation *attribLocations, int attribCount) {
-    const GLuint vertex_shader =
-        compileShader(GL_VERTEX_SHADER, vertexShaderText, "Vertex");
+Shader Shader_Create(const char *vertexShaderText, const char *fragmentShaderText, const AttribLocation *attribLocations, int attribCount) {
+    const GLuint vertex_shader = compileShader(GL_VERTEX_SHADER, vertexShaderText, "Vertex");
     if (!vertex_shader)
         return (Shader){0};
 
-    const GLuint fragment_shader =
-        compileShader(GL_FRAGMENT_SHADER, fragmentShaderText, "Fragment");
+    const GLuint fragment_shader = compileShader(GL_FRAGMENT_SHADER, fragmentShaderText, "Fragment");
     if (!fragment_shader) {
         glDeleteShader(vertex_shader);
         return (Shader){0};
@@ -46,8 +42,7 @@ Shader Shader_Create(const char *vertexShaderText,
 
     for (int i = 0; i < attribCount; i++) {
         const AttribLocation *attribLocation = &attribLocations[i];
-        glBindAttribLocation(program, attribLocation->location,
-                             attribLocation->name);
+        glBindAttribLocation(program, attribLocation->location, attribLocation->name);
     }
     glLinkProgram(program);
 
@@ -86,11 +81,8 @@ void Shader_SetMVP(const Shader shader, const mat4 mvp) {
     glUniformMatrix4fv(shader.locationMVP, 1, GL_FALSE, (GLfloat *)matMVP);
 }
 void Shader_Apply(const Shader shader) { glUseProgram(shader.program); }
-void Shader_GetUniformLocations(const Shader shader,
-                                UniformLocation *uniformLocations,
-                                int uniformCount) {
+void Shader_GetUniformLocations(const Shader shader, UniformLocation *uniformLocations, int uniformCount) {
     for (int i = 0; i < uniformCount; i++) {
-        uniformLocations[i].location =
-            glGetUniformLocation(shader.program, uniformLocations[i].name);
+        uniformLocations[i].location = glGetUniformLocation(shader.program, uniformLocations[i].name);
     }
 }

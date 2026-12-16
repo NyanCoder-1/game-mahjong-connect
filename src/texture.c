@@ -28,8 +28,7 @@ Texture Texture_LoadFromMemory(const void *data, size_t size) {
     int width = 256;
     int height = 256;
     int channels = 0;
-    stbi_uc *image =
-        stbi_load_from_memory(data, size, &width, &height, &channels, 0);
+    stbi_uc *image = stbi_load_from_memory(data, size, &width, &height, &channels, 0);
     if (image == NULL) {
         fprintf(stderr, "%s: Failed to load image\n", __FUNCTION_NAME__);
         return (Texture){0};
@@ -49,17 +48,14 @@ Texture Texture_LoadFromMemory(const void *data, size_t size) {
         format = GL_RGBA;
         break;
     default:
-        fprintf(stderr, "%s: Unsupported number of channels\n",
-                __FUNCTION_NAME__);
+        fprintf(stderr, "%s: Unsupported number of channels\n", __FUNCTION_NAME__);
         return (Texture){0};
     }
-    Texture result =
-        Texture_Create(image, (GLsizei)width, (GLsizei)height, format);
+    Texture result = Texture_Create(image, (GLsizei)width, (GLsizei)height, format);
     stbi_image_free(image);
     return result;
 }
-Texture Texture_Create(const void *data, GLsizei width, GLsizei height,
-                       GLenum format) {
+Texture Texture_Create(const void *data, GLsizei width, GLsizei height, GLenum format) {
     GLint internalFormat = GL_RGBA8;
     switch (format) {
     case GL_RED:
@@ -88,8 +84,7 @@ Texture Texture_Create(const void *data, GLsizei width, GLsizei height,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format,
-                 GL_UNSIGNED_BYTE, data);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format, GL_UNSIGNED_BYTE, data);
     glBindTexture(GL_TEXTURE_2D, previousBindedTexture);
 
     return result;
@@ -100,8 +95,7 @@ void Texture_Destroy(Texture *texture) {
     glDeleteTextures(1, (GLuint[1]){texture->id});
     memset(texture, 0, sizeof(Texture));
 }
-void Texture_Update(const Texture self, const void *data, GLsizei width,
-                    GLsizei height, GLenum format) {
+void Texture_Update(const Texture self, const void *data, GLsizei width, GLsizei height, GLenum format) {
     GLint internalFormat = GL_RGBA8;
     switch (format) {
     case GL_RED:
@@ -125,16 +119,14 @@ void Texture_Update(const Texture self, const void *data, GLsizei width,
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousBindedTexture);
 
     glBindTexture(GL_TEXTURE_2D, self.id);
-    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format,
-                 GL_UNSIGNED_BYTE, data);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, format, GL_UNSIGNED_BYTE, data);
 
     glBindTexture(GL_TEXTURE_2D, previousBindedTexture);
 }
 void Texture_Update_LoadFromFile(const Texture self, const char *path) {
     FILE *file = fopen(path, "rb");
     if (!file) {
-        fprintf(stderr, "%s: Failed to open file \"%s\"\n", __FUNCTION_NAME__,
-                path);
+        fprintf(stderr, "%s: Failed to open file \"%s\"\n", __FUNCTION_NAME__, path);
         return;
     }
 
@@ -144,8 +136,7 @@ void Texture_Update_LoadFromFile(const Texture self, const char *path) {
     fseek(file, 0, SEEK_SET);
 
     // Read the whole file into memory
-    static const size_t nullTerminationSize =
-        sizeof(char); // For the null terminator
+    static const size_t nullTerminationSize = sizeof(char); // For the null terminator
     void *asset = malloc(size + nullTerminationSize);
     uint8_t *string = (uint8_t *)asset;
     fread(string, size, 1, file);
@@ -160,13 +151,11 @@ void Texture_Update_LoadFromFile(const Texture self, const char *path) {
     // Free the allocated memory
     free(asset);
 }
-void Texture_Update_LoadFromMemory(const Texture self, const void *data,
-                                   size_t size) {
+void Texture_Update_LoadFromMemory(const Texture self, const void *data, size_t size) {
     int width = 256;
     int height = 256;
     int channels = 0;
-    stbi_uc *image =
-        stbi_load_from_memory(data, size, &width, &height, &channels, 0);
+    stbi_uc *image = stbi_load_from_memory(data, size, &width, &height, &channels, 0);
     if (image == NULL) {
         fprintf(stderr, "%s: Failed to load image\n", __FUNCTION_NAME__);
         return;
@@ -186,8 +175,7 @@ void Texture_Update_LoadFromMemory(const Texture self, const void *data,
         format = GL_RGBA;
         break;
     default:
-        fprintf(stderr, "%s: Unsupported number of channels\n",
-                __FUNCTION_NAME__);
+        fprintf(stderr, "%s: Unsupported number of channels\n", __FUNCTION_NAME__);
         return;
     }
     Texture_Update(self, image, (GLsizei)width, (GLsizei)height, format);

@@ -11,23 +11,13 @@ typedef struct MusicData {
     size_t size;
 } MusicData;
 
-typedef enum MusicState {
-    MUSIC_STOPPED,
-    MUSIC_PAUSED,
-    MUSIC_PLAYING
-} MusicState;
+typedef enum MusicState { MUSIC_STOPPED, MUSIC_PAUSED, MUSIC_PLAYING } MusicState;
 
 typedef void (*MusicTrackEndCallback)(void *userdata, size_t trackIndex);
 
-MusicPlayer *musicCreate(const char *soundfontPath,
-                         const char *const midiPaths[], size_t trackCount,
-                         MusicTrackEndCallback onTrackEnd, void *userdata);
+MusicPlayer *musicCreate(const char *soundfontPath, const char *const midiPaths[], size_t trackCount, MusicTrackEndCallback onTrackEnd, void *userdata);
 
-MusicPlayer *musicCreateFromMemory(MusicData soundfont,
-                                   const MusicData midiTracks[],
-                                   size_t trackCount,
-                                   MusicTrackEndCallback onTrackEnd,
-                                   void *userdata);
+MusicPlayer *musicCreateFromMemory(MusicData soundfont, const MusicData midiTracks[], size_t trackCount, MusicTrackEndCallback onTrackEnd, void *userdata);
 
 bool musicPlay(MusicPlayer *player);
 void musicPause(MusicPlayer *player);

@@ -9,7 +9,9 @@
 #include <GLES3/gl3.h>
 #endif
 
-typedef struct TileInstance { uint8_t x, y, icon, row; } TileInstance;
+typedef struct TileInstance {
+    uint8_t x, y, icon, row;
+} TileInstance;
 
 typedef struct TileBatch {
     GLuint vao;
@@ -19,8 +21,7 @@ typedef struct TileBatch {
 
 TileBatch TileBatch_Create(GLuint attribLocation, int capacity);
 void TileBatch_Destroy(TileBatch *batch);
-void TileBatch_Update(TileBatch *batch, const TileInstance *instances,
-                      int count);
+void TileBatch_Update(TileBatch *batch, const TileInstance *instances, int count);
 void TileBatch_Render(const TileBatch batch);
 
 #endif

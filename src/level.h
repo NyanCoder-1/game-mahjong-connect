@@ -5,9 +5,9 @@
 #include <stdint.h>
 
 enum CellFlags {
-    CELL_SELECTED = 1 << 0,  // 0b001, player clicked this tile
-    CELL_HOVER    = 1 << 1,  // 0b010, mouse is over it
-    CELL_HINT     = 1 << 2,  // 0b100, highlighted by a hint
+    CELL_SELECTED = 1 << 0, // 0b001, player clicked this tile
+    CELL_HOVER = 1 << 1,    // 0b010, mouse is over it
+    CELL_HINT = 1 << 2,     // 0b100, highlighted by a hint
 };
 
 typedef struct Cell {

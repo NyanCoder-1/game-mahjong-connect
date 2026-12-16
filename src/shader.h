@@ -21,15 +21,11 @@ typedef struct Shader {
     GLuint program;
     GLuint locationMVP;
 } Shader;
-Shader Shader_Create(const char *vertexShaderText,
-                     const char *fragmentShaderText,
-                     const AttribLocation *attribLocations, int attribCount);
+Shader Shader_Create(const char *vertexShaderText, const char *fragmentShaderText, const AttribLocation *attribLocations, int attribCount);
 void Shader_Destroy(const Shader shader);
 void Shader_SetMVP(const Shader shader, const mat4 mvp);
 void Shader_Apply(const Shader shader);
 // This for material parameters
-void Shader_GetUniformLocations(const Shader shader,
-                                UniformLocation *uniformLocations,
-                                int uniformCount);
+void Shader_GetUniformLocations(const Shader shader, UniformLocation *uniformLocations, int uniformCount);
 
 #endif
