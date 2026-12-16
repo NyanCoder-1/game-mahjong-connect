@@ -2,6 +2,7 @@
 #include "game.h"
 #include <cglm/cglm.h>
 #include <stdbool.h>
+#include <time.h>
 
 #if defined(USE_GLAD)
 #include <glad/gles2.h>
@@ -37,6 +38,8 @@ static SDL_AppResult SDL_Fail() {
 }
 
 int main() {
+    srand(time(NULL));
+
     AppContext ctx = {
         .isRunning = true,
     };
