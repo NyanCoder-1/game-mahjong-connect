@@ -37,10 +37,23 @@ enum LevelLogic {
     LEVELLOGIC_COUNT
 };
 
+typedef struct PathPoint {
+    int8_t x, y; // may be -1 or LEVEL_WIDTH/LEVEL_HEIGHT (outside the board)
+} PathPoint;
+
+// Polyline through cell centers: start, up to 2 corners, end.
+typedef struct LevelPath {
+    PathPoint pts[4];
+    uint8_t count; // 0 = no path
+} LevelPath;
+
 typedef struct Level {
     Cell cells[LEVEL_CELLS];
     enum LevelLogic logic;
     uint8_t color;
+    uint8_t first_pick_x;
+    uint8_t first_pick_y;
+    LevelPath path;
 } Level;
 
 void levelInit(Level *lvl, uint32_t level);
