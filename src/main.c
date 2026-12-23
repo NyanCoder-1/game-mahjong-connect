@@ -82,6 +82,8 @@ int main() {
         return 1;
     }
 
+    ctx.lastTicks = SDL_GetTicks();
+
 #if __EMSCRIPTEN__
     // on Emscripten, we cannot have an infinite loop in main. Instead, we must
     // tell emscripten to call our main loop.
@@ -112,6 +114,10 @@ static void main_loop(AppContext *ctx) {
                 gameClickRight(ctx->gamedata, event.button.x, event.button.y);
         }
     }
+    const Uint64 now = SDL_GetTicks();
+    gameUpdate(ctx->gamedata, (float)(now - ctx->lastTicks));
+    ctx->lastTicks = now;
+
     int width, height;
     SDL_GetWindowSizeInPixels(ctx->window, &width, &height);
     bool isResized = ctx->windowWidth != width || ctx->windowHeight != height;

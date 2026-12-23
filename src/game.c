@@ -53,7 +53,7 @@ int gameCreate(AppContext *app) {
     Shader_GetUniformLocations(data->shader, data->uniforms, UNI_COUNT);
 
     data->batch = TileBatch_Create(0, LEVEL_CELLS);
-    levelInit(&data->lvl, 0);
+    levelNewGame(&data->lvl);
     rebuildBatch(data);
 
     return 0;
@@ -65,6 +65,12 @@ void gameDestroy(void *gamedata) {
     Texture_Destroy(&data->texture_icons);
     Shader_Destroy(data->shader);
     free(gamedata);
+}
+
+void gameUpdate(void *gamedata, float dt_ms) {
+    struct GameData *data = gamedata;
+    if (levelUpdate(&data->lvl, dt_ms))
+        rebuildBatch(data);
 }
 
 void gameRender(void *gamedata) {
@@ -101,6 +107,11 @@ void gameResizeWindow(void *gamedata, int width, int height) {
 }
 void gameClickLeft(void *gamedata, int x, int y) {
     struct GameData *data = gamedata;
+    if (data->lvl.status != LEVELSTATUS_PLAYING) {
+        levelNewGame(&data->lvl);
+        rebuildBatch(data);
+        return;
+    }
     const int GAME_AREA_X = (int)(data->width - TILE_WIDTH * LEVEL_WIDTH) / 2;
     const int GAME_AREA_Y = (int)(data->height - TILE_HEIGHT * LEVEL_HEIGHT) / 2;
     const int GAME_AREA_WIDTH = TILE_WIDTH * LEVEL_WIDTH;

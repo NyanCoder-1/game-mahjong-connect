@@ -7,6 +7,7 @@
 int gameCreate(AppContext *app);
 void gameDestroy(void *gamedata);
 
+void gameUpdate(void *gamedata, float dt_ms);
 void gameRender(void *gamedata);
 
 void gameResizeWindow(void *gamedata, int width, int height);

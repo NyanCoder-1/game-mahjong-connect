@@ -3,366 +3,356 @@
 #include <stdint.h>
 #include <stdlib.h>
 
-/* ========================================================================== */
-/*  Tuning                                                                    */
-/* ========================================================================== */
-
-static const int SHUFFLE_MAX_ATTEMPTS = 200;
-static const int SHUFFLE_MAX_ADJACENT = 10; // allowed neighboring identical pairs
-static const int SHUFFLE_MIN_MOVES = 5;    // too few moves feels bad too
-static const int REPAIR_TRIES = 8;         // random swap tries per bad tile
-
-/* ========================================================================== */
-/*  Grid helpers                                                              */
-/* ========================================================================== */
-
-static inline uint32_t cell_index(int x, int y) { return (uint32_t)(y * LEVEL_WIDTH + x); }
-static inline int cell_x(uint32_t idx) { return (int)(idx % LEVEL_WIDTH); }
-static inline int cell_y(uint32_t idx) { return (int)(idx / LEVEL_WIDTH); }
-
-static inline void swap_icons(Level *lvl, uint32_t a, uint32_t b) {
-    const uint8_t tmp = lvl->cells[a].icon;
-    lvl->cells[a].icon = lvl->cells[b].icon;
-    lvl->cells[b].icon = tmp;
-}
+// Game logic ported from the reconstructed code of the original game.
 
 /* ========================================================================== */
 /*  Path finding (max 2 turns, may run outside the board)                     */
 /* ========================================================================== */
 
-// Empty cell, or anywhere outside of the board.
-static bool cell_free(const Level *lvl, int x, int y) {
+// A route is valid when the only tiles counted along it are the two end tiles.
+// Corners belong to two legs and are counted twice, which rejects a corner
+// that is occupied. The search order decides which route is picked, so it is
+// not necessarily the shortest one.
+
+static bool occupied(const Level *lvl, int x, int y) {
     if (x < 0 || y < 0 || x >= LEVEL_WIDTH || y >= LEVEL_HEIGHT)
-        return true;
-    return lvl->cells[cell_index(x, y)].icon == 0;
+        return false;
+    return lvl->cells[y * LEVEL_WIDTH + x].icon != 0;
 }
 
-// Checks cells STRICTLY between (x1,y1) and (x2,y2); the points must be aligned.
-static bool line_free(const Level *lvl, int x1, int y1, int x2, int y2) {
-    const int dx = (x2 > x1) - (x2 < x1);
-    const int dy = (y2 > y1) - (y2 < y1);
-    for (int x = x1 + dx, y = y1 + dy; x != x2 || y != y2; x += dx, y += dy) {
-        if (!cell_free(lvl, x, y))
-            return false;
-    }
+// Tiles in row y, from x0 to x1 inclusive.
+static int row_count(const Level *lvl, int y, int x0, int x1) {
+    int n = 0;
+    for (int x = x0; x <= x1; x++)
+        n += occupied(lvl, x, y);
+    return n;
+}
+
+// Tiles in column x, from y0 to y1 inclusive.
+static int col_count(const Level *lvl, int x, int y0, int y1) {
+    int n = 0;
+    for (int y = y0; y <= y1; y++)
+        n += occupied(lvl, x, y);
+    return n;
+}
+
+static PathPoint point(int x, int y) { return (PathPoint){(int8_t)x, (int8_t)y}; }
+
+// `out` may be NULL.
+static bool found(LevelPath *out, uint8_t count, PathPoint p0, PathPoint p1, PathPoint p2, PathPoint p3) {
+    if (out)
+        *out = (LevelPath){.pts = {p0, p1, p2, p3}, .count = count};
     return true;
 }
 
-// Writes start + corners + end into `out` (if not NULL) and returns true.
-static bool emit_path(LevelPath *out, int x1, int y1, int x2, int y2, const PathPoint *corners, uint8_t corner_count) {
-    if (out) {
-        uint8_t n = 0;
-        out->pts[n++] = (PathPoint){(int8_t)x1, (int8_t)y1};
-        for (uint8_t i = 0; i < corner_count; i++)
-            out->pts[n++] = corners[i];
-        out->pts[n++] = (PathPoint){(int8_t)x2, (int8_t)y2};
-        out->count = n;
-    }
-    return true;
+#define FOUND_STRAIGHT(a, b) found(out, 2, a, b, point(0, 0), point(0, 0))
+#define FOUND_ONE_TURN(a, c, b) found(out, 3, a, c, b, point(0, 0))
+// two turns, the middle leg is in column c / in row r
+#define FOUND_VIA_COL(c) found(out, 4, point(x1, y1), point(c, y1), point(c, y2), point(x2, y2))
+#define FOUND_VIA_ROW(r) found(out, 4, point(x1, y1), point(x1, r), point(x2, r), point(x2, y2))
+
+// y1 < y2
+static bool path_same_column(const Level *lvl, int x, int y1, int y2, LevelPath *out) {
+    const int x1 = x, x2 = x;
+    if (col_count(lvl, x, y1, y2) == 2)
+        return FOUND_STRAIGHT(point(x, y1), point(x, y2));
+    for (int c = x - 1; c >= -1; c--)
+        if (row_count(lvl, y1, c, x) + row_count(lvl, y2, c, x) + col_count(lvl, c, y1, y2) == 2)
+            return FOUND_VIA_COL(c);
+    for (int c = x + 1; c <= LEVEL_WIDTH; c++)
+        if (row_count(lvl, y1, x, c) + row_count(lvl, y2, x, c) + col_count(lvl, c, y1, y2) == 2)
+            return FOUND_VIA_COL(c);
+    return false;
 }
 
-// True if both tiles have the same icon and can be joined by a path of at
-// most 3 segments. On success, the path is stored in `out` (may be NULL).
-// Simpler paths are preferred: straight, then 1 turn, then 2 turns.
-static bool level_is_pair(const Level *lvl, int x1, int y1, int x2, int y2, LevelPath *out) {
-    if (x1 < 0 || x1 >= LEVEL_WIDTH || x2 < 0 || x2 >= LEVEL_WIDTH || y1 < 0 || y1 >= LEVEL_HEIGHT || y2 < 0 || y2 >= LEVEL_HEIGHT) {
+// x1 < x2
+static bool path_same_row(const Level *lvl, int x1, int x2, int y, LevelPath *out) {
+    const int y1 = y, y2 = y;
+    if (row_count(lvl, y, x1, x2) == 2)
+        return FOUND_STRAIGHT(point(x1, y), point(x2, y));
+    for (int r = y - 1; r >= -1; r--)
+        if (col_count(lvl, x1, r, y) + col_count(lvl, x2, r, y) + row_count(lvl, r, x1, x2) == 2)
+            return FOUND_VIA_ROW(r);
+    for (int r = y + 1; r <= LEVEL_HEIGHT; r++)
+        if (col_count(lvl, x1, y, r) + col_count(lvl, x2, y, r) + row_count(lvl, r, x1, x2) == 2)
+            return FOUND_VIA_ROW(r);
+    return false;
+}
+
+// x1 < x2, y1 != y2
+static bool path_diagonal(const Level *lvl, int x1, int y1, int x2, int y2, LevelPath *out) {
+    const int top = y1 < y2 ? y1 : y2;
+    const int bottom = y1 < y2 ? y2 : y1;
+
+    // one turn
+    if (row_count(lvl, y1, x1, x2) + col_count(lvl, x2, top, bottom) == 2)
+        return FOUND_ONE_TURN(point(x1, y1), point(x2, y1), point(x2, y2));
+    if (col_count(lvl, x1, top, bottom) + row_count(lvl, y2, x1, x2) == 2)
+        return FOUND_ONE_TURN(point(x1, y1), point(x1, y2), point(x2, y2));
+
+    // two turns: between the tiles
+    for (int c = x1 + 1; c < x2; c++)
+        if (row_count(lvl, y1, x1, c) + row_count(lvl, y2, c, x2) + col_count(lvl, c, top, bottom) == 2)
+            return FOUND_VIA_COL(c);
+    for (int r = top + 1; r < bottom; r++) {
+        const int n = y1 < y2 ? col_count(lvl, x1, y1, r) + col_count(lvl, x2, r, y2) : col_count(lvl, x1, r, y1) + col_count(lvl, x2, y2, r);
+        if (n + row_count(lvl, r, x1, x2) == 2)
+            return FOUND_VIA_ROW(r);
+    }
+    // two turns: around the tiles (above, below, left, right)
+    for (int r = top - 1; r >= -1; r--)
+        if (col_count(lvl, x1, r, y1) + col_count(lvl, x2, r, y2) + row_count(lvl, r, x1, x2) == 2)
+            return FOUND_VIA_ROW(r);
+    for (int r = bottom + 1; r <= LEVEL_HEIGHT; r++)
+        if (col_count(lvl, x1, y1, r) + col_count(lvl, x2, y2, r) + row_count(lvl, r, x1, x2) == 2)
+            return FOUND_VIA_ROW(r);
+    for (int c = x1 - 1; c >= -1; c--)
+        if (row_count(lvl, y1, c, x1) + row_count(lvl, y2, c, x2) + col_count(lvl, c, top, bottom) == 2)
+            return FOUND_VIA_COL(c);
+    for (int c = x2 + 1; c <= LEVEL_WIDTH; c++)
+        if (row_count(lvl, y1, x1, c) + row_count(lvl, y2, x2, c) + col_count(lvl, c, top, bottom) == 2)
+            return FOUND_VIA_COL(c);
+    return false;
+}
+
+#undef FOUND_STRAIGHT
+#undef FOUND_ONE_TURN
+#undef FOUND_VIA_COL
+#undef FOUND_VIA_ROW
+
+// True if two tiles on the board match and can be joined.
+static bool find_path(const Level *lvl, int x1, int y1, int x2, int y2, LevelPath *out) {
+    if ((x1 == x2 && y1 == y2) || !occupied(lvl, x1, y1) || !occupied(lvl, x2, y2))
         return false;
-    }
-    if (x1 == x2 && y1 == y2)
+    if (lvl->cells[y1 * LEVEL_WIDTH + x1].icon != lvl->cells[y2 * LEVEL_WIDTH + x2].icon)
         return false;
 
-    const uint8_t icon = lvl->cells[cell_index(x1, y1)].icon;
-    if (icon == 0 || icon != lvl->cells[cell_index(x2, y2)].icon)
-        return false;
-
-    // 0 turns
-    if ((x1 == x2 || y1 == y2) && line_free(lvl, x1, y1, x2, y2)) {
-        return emit_path(out, x1, y1, x2, y2, NULL, 0);
+    // the search expects x1 <= x2 (and y1 < y2 within one column)
+    if (x2 < x1 || (x1 == x2 && y2 < y1)) {
+        const int tx = x1, ty = y1;
+        x1 = x2, y1 = y2;
+        x2 = tx, y2 = ty;
     }
+    if (x1 == x2)
+        return path_same_column(lvl, x1, y1, y2, out);
+    if (y1 == y2)
+        return path_same_row(lvl, x1, x2, y1, out);
+    return path_diagonal(lvl, x1, y1, x2, y2, out);
+}
 
-    // 1 turn, corner at (x1,y2)
-    if (cell_free(lvl, x1, y2) && line_free(lvl, x1, y1, x1, y2) && line_free(lvl, x1, y2, x2, y2)) {
-        return emit_path(out, x1, y1, x2, y2, (PathPoint[]){{(int8_t)x1, (int8_t)y2}}, 1);
-    }
-    // 1 turn, corner at (x2,y1)
-    if (cell_free(lvl, x2, y1) && line_free(lvl, x1, y1, x2, y1) && line_free(lvl, x2, y1, x2, y2)) {
-        return emit_path(out, x1, y1, x2, y2, (PathPoint[]){{(int8_t)x2, (int8_t)y1}}, 1);
-    }
-
-    // 2 turns: horizontal, vertical (on column x), horizontal
-    for (int x = -1; x <= LEVEL_WIDTH; x++) {
-        if (cell_free(lvl, x, y1) && cell_free(lvl, x, y2) && line_free(lvl, x1, y1, x, y1) && line_free(lvl, x, y1, x, y2) && line_free(lvl, x, y2, x2, y2)) {
-            return emit_path(out, x1, y1, x2, y2, (PathPoint[]){{(int8_t)x, (int8_t)y1}, {(int8_t)x, (int8_t)y2}}, 2);
-        }
-    }
-
-    // 2 turns: vertical, horizontal (on row y), vertical
-    for (int y = -1; y <= LEVEL_HEIGHT; y++) {
-        if (cell_free(lvl, x1, y) && cell_free(lvl, x2, y) && line_free(lvl, x1, y1, x1, y) && line_free(lvl, x1, y, x2, y) && line_free(lvl, x2, y, x2, y2)) {
-            return emit_path(out, x1, y1, x2, y2, (PathPoint[]){{(int8_t)x1, (int8_t)y}, {(int8_t)x2, (int8_t)y}}, 2);
+bool levelHasAnyMove(const Level *lvl) {
+    for (int i = 0; i < LEVEL_CELLS; i++) {
+        if (lvl->cells[i].icon == 0)
+            continue;
+        for (int j = i + 1; j < LEVEL_CELLS; j++) {
+            if (find_path(lvl, i % LEVEL_WIDTH, i / LEVEL_WIDTH, j % LEVEL_WIDTH, j / LEVEL_WIDTH, NULL))
+                return true;
         }
     }
     return false;
 }
 
 /* ========================================================================== */
-/*  Board metrics                                                             */
+/*  Deal and shuffle                                                          */
 /* ========================================================================== */
 
-// Number of 4-neighbors of cell idx with the same icon.
-static int local_same(const Level *lvl, uint32_t idx) {
-    const uint8_t icon = lvl->cells[idx].icon;
-    if (icon == 0)
-        return 0;
+// 0..n-1
+static int rnd_int(int n) { return (int)((double)rand() / ((double)RAND_MAX + 1.0) * n); }
 
-    const int x = cell_x(idx), y = cell_y(idx);
+// Shuffles the remaining tiles among the cells that are occupied.
+static void shuffle_tiles(Level *lvl) {
+    Cell *slots[LEVEL_CELLS];
+    uint8_t icons[LEVEL_CELLS];
     int n = 0;
-    if (x > 0 && lvl->cells[idx - 1].icon == icon)
-        n++;
-    if (x + 1 < LEVEL_WIDTH && lvl->cells[idx + 1].icon == icon)
-        n++;
-    if (y > 0 && lvl->cells[idx - LEVEL_WIDTH].icon == icon)
-        n++;
-    if (y + 1 < LEVEL_HEIGHT && lvl->cells[idx + LEVEL_WIDTH].icon == icon)
-        n++;
-    return n;
-}
-
-static int count_adjacent_pairs(const Level *lvl) {
-    int n = 0;
-    for (uint32_t i = 0; i < LEVEL_CELLS; i++)
-        n += local_same(lvl, i);
-    return n / 2; // each pair is counted from both sides
-}
-
-// Counts available moves, stops early at `limit`.
-static int count_moves(const Level *lvl, int limit) {
-    int found = 0;
-    for (uint32_t i = 0; i < LEVEL_CELLS; i++) {
-        const uint8_t icon = lvl->cells[i].icon;
-        if (icon == 0)
-            continue;
-        for (uint32_t j = i + 1; j < LEVEL_CELLS; j++) {
-            if (lvl->cells[j].icon != icon)
-                continue;
-            if (level_is_pair(lvl, cell_x(i), cell_y(i), cell_x(j), cell_y(j), NULL) && ++found >= limit) {
-                return found;
-            }
-        }
-    }
-    return found;
-}
-
-/* ========================================================================== */
-/*  Shuffle                                                                   */
-/* ========================================================================== */
-
-// Collects positions and icons of non-empty tiles, clears stale flags.
-static uint32_t collect_tiles(Level *lvl, uint16_t *pos, uint8_t *icons) {
-    uint32_t n = 0;
-    for (uint32_t i = 0; i < LEVEL_CELLS; i++) {
-        lvl->cells[i].flags &= (uint8_t)~(CELL_SELECTED | CELL_HINT);
-        if (lvl->cells[i].icon != 0) {
-            pos[n] = (uint16_t)i;
-            icons[n] = lvl->cells[i].icon;
-            n++;
-        }
-    }
-    return n;
-}
-
-static void shuffle_icons(uint8_t *icons, uint32_t n) {
-    for (uint32_t i = n - 1; i > 0; i--) {
-        const uint32_t j = (uint32_t)rand() % n;
-        const uint8_t t = icons[i];
-        icons[i] = icons[j];
-        icons[j] = t;
-    }
-}
-
-static void write_icons(Level *lvl, const uint16_t *pos, const uint8_t *icons, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++)
-        lvl->cells[pos[i]].icon = icons[i];
-}
-
-static void read_icons(const Level *lvl, const uint16_t *pos, uint8_t *icons, uint32_t n) {
-    for (uint32_t i = 0; i < n; i++)
-        icons[i] = lvl->cells[pos[i]].icon;
-}
-
-// Tries random swaps for every tile that has an identical neighbor.
-static void repair_adjacent(Level *lvl, const uint16_t *pos, uint32_t n) {
-    for (uint32_t k = 0; k < n; k++) {
-        const uint32_t i = pos[k];
-        if (local_same(lvl, i) == 0)
-            continue;
-
-        for (int t = 0; t < REPAIR_TRIES; t++) {
-            const uint32_t j = pos[(uint32_t)rand() % n];
-            if (j == i || lvl->cells[j].icon == lvl->cells[i].icon)
-                continue;
-
-            const int before = local_same(lvl, i) + local_same(lvl, j);
-            swap_icons(lvl, i, j);
-            const int after = local_same(lvl, i) + local_same(lvl, j);
-
-            if (after < before)
-                break;             // improvement, keep it
-            swap_icons(lvl, i, j); // no improvement, undo
-        }
-    }
-}
-
-// Last resort (practically never reached): make two orthogonally adjacent
-// tiles identical so that at least one move exists.
-static void force_one_move(Level *lvl) {
-    for (uint32_t i = 0; i < LEVEL_CELLS; i++) {
+    for (int i = 0; i < LEVEL_CELLS; i++) {
         if (lvl->cells[i].icon == 0)
             continue;
+        slots[n] = &lvl->cells[i];
+        icons[n] = lvl->cells[i].icon;
+        n++;
+    }
+    for (int pass = 0; pass < 80; pass++) {
+        for (int i = 0; i < n; i++) {
+            const int j = rnd_int(n - 1); // as in the original: never picks the last one
+            const uint8_t tmp = icons[j];
+            icons[j] = icons[i];
+            icons[i] = tmp;
+        }
+    }
+    for (int i = 0; i < n; i++)
+        *slots[i] = (Cell){.icon = icons[i], .flags = 0};
+}
 
-        const int x = cell_x(i), y = cell_y(i);
-        const uint32_t neighbors[2] = {
-            x + 1 < LEVEL_WIDTH ? i + 1 : LEVEL_CELLS,
-            y + 1 < LEVEL_HEIGHT ? i + LEVEL_WIDTH : LEVEL_CELLS,
-        };
-        for (int k = 0; k < 2; k++) {
-            const uint32_t q = neighbors[k];
-            if (q >= LEVEL_CELLS || lvl->cells[q].icon == 0)
-                continue;
+static void shuffle_until_playable(Level *lvl) {
+    do {
+        shuffle_tiles(lvl);
+    } while (!levelHasAnyMove(lvl));
+}
 
-            // find another tile r with the same icon as i, swap its icon with q's
-            for (uint32_t r = 0; r < LEVEL_CELLS; r++) {
-                if (r != i && r != q && lvl->cells[r].icon == lvl->cells[i].icon) {
-                    lvl->cells[r].icon = lvl->cells[q].icon;
-                    lvl->cells[q].icon = lvl->cells[i].icon;
-                    return;
-                }
-            }
+// Starts level lvl->number: 4 tiles of each of the 36 icons.
+static void start_level(Level *lvl) {
+    for (int i = 0; i < LEVEL_CELLS; i++)
+        lvl->cells[i] = (Cell){.icon = (uint8_t)(i / 4 + 1), .flags = 0};
+    shuffle_until_playable(lvl);
+
+    lvl->logic = (enum LevelLogic)lvl->number;
+    lvl->color = (uint8_t)rnd_int(TILE_COLORS);
+    lvl->tiles_left = LEVEL_CELLS;
+    lvl->has_pick = false;
+    lvl->path.count = 0;
+    lvl->elapsed_ms = 0.f;
+}
+
+/* ========================================================================== */
+/*  Slide                                                                     */
+/* ========================================================================== */
+
+// Packs the tiles of one line segment toward its start or its end.
+// `len` cells beginning at `first`; step is 1 for a row, LEVEL_WIDTH for a column.
+static void pack(Cell *first, int len, int step, bool to_end) {
+    Cell tiles[LEVEL_WIDTH];
+    int n = 0;
+    for (int i = 0; i < len; i++)
+        if (first[i * step].icon != 0)
+            tiles[n++] = first[i * step];
+
+    const int start = to_end ? len - n : 0;
+    for (int i = 0; i < len; i++)
+        first[i * step] = (i >= start && i < start + n) ? tiles[i - start] : (Cell){0};
+}
+
+static void slide_tiles(Level *lvl) {
+    enum { HALF = LEVEL_WIDTH / 2 };
+
+    if (lvl->logic == LEVELLOGIC_UP || lvl->logic == LEVELLOGIC_DOWN) {
+        for (int x = 0; x < LEVEL_WIDTH; x++)
+            pack(&lvl->cells[x], LEVEL_HEIGHT, LEVEL_WIDTH, lvl->logic == LEVELLOGIC_DOWN);
+        return;
+    }
+
+    for (int y = 0; y < LEVEL_HEIGHT; y++) {
+        Cell *row = &lvl->cells[y * LEVEL_WIDTH];
+        switch (lvl->logic) {
+        case LEVELLOGIC_LEFT:
+            pack(row, LEVEL_WIDTH, 1, false);
+            break;
+        case LEVELLOGIC_RIGHT:
+            pack(row, LEVEL_WIDTH, 1, true);
+            break;
+        case LEVELLOGIC_DIVERGE:
+            pack(row, HALF, 1, false);
+            pack(row + HALF, HALF, 1, true);
+            break;
+        case LEVELLOGIC_CONVERGE:
+            pack(row, HALF, 1, true);
+            pack(row + HALF, HALF, 1, false);
+            break;
+        default:
+            break;
         }
     }
 }
 
-// Reshuffles existing tiles: few adjacent pairs, several available moves.
-static void level_shuffle(Level *lvl) {
-    uint16_t pos[LEVEL_CELLS];
-    uint8_t icons[LEVEL_CELLS];
-    uint8_t best[LEVEL_CELLS];
+/* ========================================================================== */
+/*  Scoring and level flow                                                    */
+/* ========================================================================== */
 
-    const uint32_t n = collect_tiles(lvl, pos, icons);
-    if (n < 2)
-        return;
-
-    int best_adj = INT32_MAX;
-    bool have_best = false;
-
-    for (int attempt = 0; attempt < SHUFFLE_MAX_ATTEMPTS; attempt++) {
-        shuffle_icons(icons, n);
-        write_icons(lvl, pos, icons, n);
-        repair_adjacent(lvl, pos, n);
-
-        const int moves = count_moves(lvl, SHUFFLE_MIN_MOVES);
-        if (moves == 0)
-            continue; // unplayable, never accept
-
-        const int adj = count_adjacent_pairs(lvl);
-        if (adj <= SHUFFLE_MAX_ADJACENT && moves >= SHUFFLE_MIN_MOVES)
-            return;
-
-        // remember the best playable board in case no attempt hits the targets
-        if (adj < best_adj && best_adj > SHUFFLE_MAX_ADJACENT) {
-            best_adj = adj;
-            have_best = true;
-            read_icons(lvl, pos, best, n);
-        }
-    }
-
-    if (have_best) {
-        write_icons(lvl, pos, best, n);
-        return;
-    }
-    force_one_move(lvl);
+static void clear_pick(Level *lvl) {
+    if (lvl->has_pick)
+        lvl->cells[lvl->first_pick_y * LEVEL_WIDTH + lvl->first_pick_x].flags &= (uint8_t)~CELL_SELECTED;
+    lvl->has_pick = false;
 }
 
-/* ========================================================================== */
-/*  Update clicked state                                                      */
-/* ========================================================================== */
+static void on_cleared(Level *lvl) {
+    const int time_bonus = LEVEL_SECONDS - (int)lvl->elapsed_ms / 1000;
+    lvl->score += time_bonus;
+    lvl->shuffles++;
 
-static void update_tiles_bg(Level *lvl) {
-    enum { STATE_NO_BG = 0, STATE_ONE_CLICKED = 1, STATE_TWO_CLICKED = 2 };
-    uint8_t state = lvl->path.count == 1 ? STATE_ONE_CLICKED : lvl->path.count > 1 ? STATE_TWO_CLICKED : STATE_NO_BG;
-    for (uint32_t y = 0; y < LEVEL_HEIGHT; y++) {
-        for (uint32_t x = 0; x < LEVEL_WIDTH; x++) {
-            const uint32_t i = x + y * LEVEL_WIDTH;
-            const bool is_tile = lvl->cells[i].icon != 0;
-            if (!is_tile)
-                continue;
-            lvl->cells[i].flags &= ~CELL_SELECTED;
-            switch (state) {
-            case STATE_TWO_CLICKED:
-                if (x == lvl->path.pts[lvl->path.count - 1].x && y == lvl->path.pts[lvl->path.count - 1].y)
-                    lvl->cells[i].flags |= CELL_SELECTED;
-            case STATE_ONE_CLICKED:
-                if (x == lvl->path.pts[0].x && y == lvl->path.pts[0].y)
-                    lvl->cells[i].flags |= CELL_SELECTED;
-            }
-        }
+    if (lvl->number + 1 < LEVELLOGIC_COUNT) {
+        lvl->number++;
+        start_level(lvl);
+    } else { // the game ends after the last level
+        lvl->score += lvl->shuffles * SHUFFLE_BONUS;
+        lvl->status = LEVELSTATUS_WON;
     }
+}
+
+// No connectable pair left: reshuffle, which costs one shuffle.
+static void on_stuck(Level *lvl) {
+    if (lvl->shuffles == 0) {
+        lvl->status = LEVELSTATUS_NO_SHUFFLES;
+        return;
+    }
+    lvl->shuffles--;
+    shuffle_until_playable(lvl);
 }
 
 /* ========================================================================== */
 /*  Public API                                                                */
 /* ========================================================================== */
 
-bool levelHasAnyMove(const Level *lvl) { return count_moves(lvl, 1) > 0; }
+void levelNewGame(Level *lvl) {
+    lvl->status = LEVELSTATUS_PLAYING;
+    lvl->number = 0;
+    lvl->score = 0;
+    lvl->shuffles = START_SHUFFLES;
+    start_level(lvl);
+}
 
-void levelInit(Level *lvl, uint32_t level) {
-    // placeholder fill
-    for (uint32_t i = 0; i < LEVEL_CELLS; i++) {
-        lvl->cells[i] = (Cell){.icon = (uint8_t)((i % ICON_TYPES) + 1), .flags = 0};
-    }
-    level_shuffle(lvl);
+bool levelUpdate(Level *lvl, float dt_ms) {
+    if (lvl->status != LEVELSTATUS_PLAYING)
+        return false;
 
-    lvl->path.count = 0;
-    lvl->logic = ((level % LEVELLOGIC_COUNT) + LEVELLOGIC_COUNT) % LEVELLOGIC_COUNT;
-    lvl->color = (uint8_t)(rand() % TILE_COLORS);
+    lvl->elapsed_ms += dt_ms;
+    if (lvl->elapsed_ms < LEVEL_SECONDS * 1000.f)
+        return false;
+
+    clear_pick(lvl);
+    lvl->score += lvl->shuffles * SHUFFLE_BONUS;
+    lvl->status = LEVELSTATUS_TIME_UP;
+    return true;
 }
 
 bool levelPress(Level *lvl, uint32_t x, uint32_t y) {
-    bool update_board = false;
-    bool isFirst = lvl->path.count == 0;
-    if (isFirst) {
-        const uint32_t i = x + y * LEVEL_WIDTH;
-        if (lvl->cells[i].icon != 0) {
-            lvl->path.count = 1;
-            lvl->path.pts[0].x = (uint8_t)x;
-            lvl->path.pts[0].y = (uint8_t)y;
-            update_board = true;
-        }
-    } else {
-        const uint8_t first_x = lvl->path.pts[0].x;
-        const uint8_t first_y = lvl->path.pts[0].y;
-        if (x == first_x && y == first_y)
-            return false;
-        const bool is_eliminate = level_is_pair(lvl, first_x, first_y, x, y, &lvl->path);
-        if (is_eliminate) {
-            const uint32_t first_i = first_x + first_y * LEVEL_WIDTH;
-            const uint32_t second_i = x + y * LEVEL_WIDTH;
-            lvl->cells[first_i].icon = 0;
-            lvl->cells[second_i].icon = 0;
-            if (!levelHasAnyMove(lvl)) {
-                level_shuffle(lvl);
-            }
-        }
-        lvl->path.count = 0;
-        update_board = true;
+    if (lvl->status != LEVELSTATUS_PLAYING || x >= LEVEL_WIDTH || y >= LEVEL_HEIGHT)
+        return false;
+
+    Cell *cell = &lvl->cells[y * LEVEL_WIDTH + x];
+    if (cell->icon == 0)
+        return false;
+
+    if (!lvl->has_pick) {
+        lvl->has_pick = true;
+        lvl->first_pick_x = (uint8_t)x;
+        lvl->first_pick_y = (uint8_t)y;
+        cell->flags |= CELL_SELECTED;
+        return true;
     }
-    update_tiles_bg(lvl);
-    return update_board;
-}
-bool levelCancel(Level *lvl) {
-    bool update_board = lvl->path.count != 0;
+    if (x == lvl->first_pick_x && y == lvl->first_pick_y)
+        return false;
+
+    const int first_x = lvl->first_pick_x, first_y = lvl->first_pick_y;
+    clear_pick(lvl);
     lvl->path.count = 0;
-    if (update_board)
-        update_tiles_bg(lvl);
-    return update_board;
+    if (!find_path(lvl, first_x, first_y, (int)x, (int)y, &lvl->path))
+        return true;
+
+    lvl->cells[first_y * LEVEL_WIDTH + first_x] = (Cell){0};
+    *cell = (Cell){0};
+    slide_tiles(lvl);
+    lvl->score += PAIR_SCORE;
+    lvl->tiles_left -= 2;
+
+    if (lvl->tiles_left == 0)
+        on_cleared(lvl);
+    else if (!levelHasAnyMove(lvl))
+        on_stuck(lvl);
+    return true;
+}
+
+bool levelCancel(Level *lvl) {
+    if (!lvl->has_pick)
+        return false;
+    clear_pick(lvl);
+    return true;
 }

@@ -4,6 +4,7 @@
 #include "music.h"
 #include <SDL3/SDL_video.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #if defined(USE_GLAD)
 #include <glad/gles2.h>
@@ -21,6 +22,7 @@ typedef struct AppContext {
     double mousePositionY;
 
     MusicPlayer *music;
+    uint64_t lastTicks; // for the game timer
 
     bool isRunning : 1;
     bool isResize : 1;
