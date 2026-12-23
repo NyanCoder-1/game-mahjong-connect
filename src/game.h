@@ -10,5 +10,7 @@ void gameDestroy(void *gamedata);
 void gameRender(void *gamedata);
 
 void gameResizeWindow(void *gamedata, int width, int height);
+void gameClickLeft(void *gamedata, int x, int y);
+void gameClickRight(void *gamedata, int x, int y);
 
 #endif

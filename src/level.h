@@ -57,7 +57,7 @@ typedef struct Level {
 } Level;
 
 void levelInit(Level *lvl, uint32_t level);
-void levelPress(Level *lvl, uint32_t x, uint32_t y);
-void levelCancel(Level *lvl);
+bool levelPress(Level *lvl, uint32_t x, uint32_t y);
+bool levelCancel(Level *lvl);
 
 #endif

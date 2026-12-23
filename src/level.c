@@ -8,8 +8,8 @@
 /* ========================================================================== */
 
 static const int SHUFFLE_MAX_ATTEMPTS = 200;
-static const int SHUFFLE_MAX_ADJACENT = 1; // allowed neighboring identical pairs
-static const int SHUFFLE_MIN_MOVES = 3;    // too few moves feels bad too
+static const int SHUFFLE_MAX_ADJACENT = 10; // allowed neighboring identical pairs
+static const int SHUFFLE_MIN_MOVES = 5;    // too few moves feels bad too
 static const int REPAIR_TRIES = 8;         // random swap tries per bad tile
 
 /* ========================================================================== */
@@ -173,7 +173,7 @@ static uint32_t collect_tiles(Level *lvl, uint16_t *pos, uint8_t *icons) {
 
 static void shuffle_icons(uint8_t *icons, uint32_t n) {
     for (uint32_t i = n - 1; i > 0; i--) {
-        const uint32_t j = (uint32_t)rand() % (i + 1);
+        const uint32_t j = (uint32_t)rand() % n;
         const uint8_t t = icons[i];
         icons[i] = icons[j];
         icons[j] = t;
@@ -269,7 +269,7 @@ static void level_shuffle(Level *lvl) {
             return;
 
         // remember the best playable board in case no attempt hits the targets
-        if (adj < best_adj) {
+        if (adj < best_adj && best_adj > SHUFFLE_MAX_ADJACENT) {
             best_adj = adj;
             have_best = true;
             read_icons(lvl, pos, best, n);
@@ -281,6 +281,32 @@ static void level_shuffle(Level *lvl) {
         return;
     }
     force_one_move(lvl);
+}
+
+/* ========================================================================== */
+/*  Update clicked state                                                      */
+/* ========================================================================== */
+
+static void update_tiles_bg(Level *lvl) {
+    enum { STATE_NO_BG = 0, STATE_ONE_CLICKED = 1, STATE_TWO_CLICKED = 2 };
+    uint8_t state = lvl->path.count == 1 ? STATE_ONE_CLICKED : lvl->path.count > 1 ? STATE_TWO_CLICKED : STATE_NO_BG;
+    for (uint32_t y = 0; y < LEVEL_HEIGHT; y++) {
+        for (uint32_t x = 0; x < LEVEL_WIDTH; x++) {
+            const uint32_t i = x + y * LEVEL_WIDTH;
+            const bool is_tile = lvl->cells[i].icon != 0;
+            if (!is_tile)
+                continue;
+            lvl->cells[i].flags &= ~CELL_SELECTED;
+            switch (state) {
+            case STATE_TWO_CLICKED:
+                if (x == lvl->path.pts[lvl->path.count - 1].x && y == lvl->path.pts[lvl->path.count - 1].y)
+                    lvl->cells[i].flags |= CELL_SELECTED;
+            case STATE_ONE_CLICKED:
+                if (x == lvl->path.pts[0].x && y == lvl->path.pts[0].y)
+                    lvl->cells[i].flags |= CELL_SELECTED;
+            }
+        }
+    }
 }
 
 /* ========================================================================== */
@@ -301,5 +327,42 @@ void levelInit(Level *lvl, uint32_t level) {
     lvl->color = (uint8_t)(rand() % TILE_COLORS);
 }
 
-void levelPress(Level *lvl, uint32_t x, uint32_t y) {}
-void levelCancel(Level *lvl) {}
+bool levelPress(Level *lvl, uint32_t x, uint32_t y) {
+    bool update_board = false;
+    bool isFirst = lvl->path.count == 0;
+    if (isFirst) {
+        const uint32_t i = x + y * LEVEL_WIDTH;
+        if (lvl->cells[i].icon != 0) {
+            lvl->path.count = 1;
+            lvl->path.pts[0].x = (uint8_t)x;
+            lvl->path.pts[0].y = (uint8_t)y;
+            update_board = true;
+        }
+    } else {
+        const uint8_t first_x = lvl->path.pts[0].x;
+        const uint8_t first_y = lvl->path.pts[0].y;
+        if (x == first_x && y == first_y)
+            return false;
+        const bool is_eliminate = level_is_pair(lvl, first_x, first_y, x, y, &lvl->path);
+        if (is_eliminate) {
+            const uint32_t first_i = first_x + first_y * LEVEL_WIDTH;
+            const uint32_t second_i = x + y * LEVEL_WIDTH;
+            lvl->cells[first_i].icon = 0;
+            lvl->cells[second_i].icon = 0;
+            if (!levelHasAnyMove(lvl)) {
+                level_shuffle(lvl);
+            }
+        }
+        lvl->path.count = 0;
+        update_board = true;
+    }
+    update_tiles_bg(lvl);
+    return update_board;
+}
+bool levelCancel(Level *lvl) {
+    bool update_board = lvl->path.count != 0;
+    lvl->path.count = 0;
+    if (update_board)
+        update_tiles_bg(lvl);
+    return update_board;
+}

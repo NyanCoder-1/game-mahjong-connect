@@ -1,3 +1,4 @@
+#include "SDL3/SDL_events.h"
 #include "app-context.h"
 #include "bgm1.h"
 #include "bgm2.h"
@@ -104,6 +105,11 @@ static void main_loop(AppContext *ctx) {
         if (event.type == SDL_EVENT_QUIT) {
             ctx->isRunning = false;
             return;
+        } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            if (event.button.button == SDL_BUTTON_LEFT)
+                gameClickLeft(ctx->gamedata, event.button.x, event.button.y);
+            if (event.button.button == SDL_BUTTON_RIGHT)
+                gameClickRight(ctx->gamedata, event.button.x, event.button.y);
         }
     }
     int width, height;
@@ -132,8 +138,9 @@ enum {
     WindowInitialWidth = 1280,
     WindowInitialHeight = 720,
 #endif
-    WindowMinimumWidth = 640,
-    WindowMinimumHeight = 360
+    // SVGA
+    WindowMinimumWidth = 800,
+    WindowMinimumHeight = 600
 };
 static SDL_AppResult createWindow(AppContext *ctx) {
 #ifdef _WIN32
